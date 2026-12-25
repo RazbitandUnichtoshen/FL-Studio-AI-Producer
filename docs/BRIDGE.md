@@ -25,7 +25,7 @@ The bridge agent runs in its own uv-managed environment with the MCP client SDK.
 7. Start FL Studio. Check the connection with `fl-mcp doctor` and `fl-mcp selftest`.
 8. Launch `%APPDATA%\FLStudioAIProducer\Start-Agent.cmd`.
 
-The upstream quick setup and requirements are documented in the [FL-MCP README](https://github.com/Rtur2003/FL-MCP#setup). FL-MCP currently documents Windows 11 / FL Studio 2025 live verification and supports FL Studio 2024+ with Python 3.10–3.12. The user's exact Windows and FL Studio versions have not yet been checked.
+The upstream quick setup and requirements are documented in the [FL-MCP README](https://github.com/Rtur2003/FL-MCP#setup). The upstream desktop interface can be launched with `fl-mcp app` or `fl-mcp app --native`; this project will reuse it rather than ship a duplicate control panel. FL-MCP currently documents Windows 11 / FL Studio 2025 live verification and supports FL Studio 2024+ with Python 3.10–3.12. The user's exact Windows and FL Studio versions have not yet been checked.
 
 ## Task format
 
@@ -69,7 +69,7 @@ Bridge prototype 0.2 is inspection-only. It permits:
 - `fl_status` — project/transport status, with optional summary, probe and log fields;
 - `fl_list` — read-only listing of channels, mixer tracks, patterns, playlist tracks or plugins.
 
-Arguments are validated locally and bounded. Unknown tools, extra arguments, malformed task IDs, oversized task files and non-private queue repositories are rejected. No shell, PowerShell, Python, file-system or arbitrary MCP tool execution is accepted from GitHub.
+Arguments are validated locally and bounded. Pending entries must match the exact `<queue_root>/tasks/pending/<task_id>.json` path. Unknown tools, extra arguments, malformed task IDs, oversized task files and non-private queue repositories are rejected. No shell, PowerShell, Python, file-system or arbitrary MCP tool execution is accepted from GitHub.
 
 **Editing is not enabled yet.** Before allowing changes, the next version must implement a local approval step, project backup/checkpoint, draft preview, explicit apply, result verification and rollback. This is especially important because some FL-MCP operations use project-file editing or UI automation rather than the FL scripting API.
 
