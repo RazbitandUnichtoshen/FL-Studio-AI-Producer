@@ -50,6 +50,31 @@ class FLStudio21ControllerTests(unittest.TestCase):
         ]
         self.assertEqual(len(count_calls), 1)
         self.assertEqual(len(count_calls[0].args), 0)
+    def test_no_api_v33_global_channel_flags_remain(self):
+        tree = ast.parse(self.source)
+        v33_flag_methods = {
+            "getChannelName", "setChannelName", "getChannelColor", "setChannelColor",
+            "getChannelVolume", "setChannelVolume", "getChannelPan", "setChannelPan",
+            "getChannelType", "isChannelMuted", "muteChannel", "isChannelSolo",
+            "soloChannel", "selectOneChannel", "getTargetFxTrack", "setTargetFxTrack",
+            "getChannelMidiInPort", "getActivityLevel", "getGridBit", "setGridBit",
+            "setStepParameterByIndex",
+        }
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                continue
+            if not isinstance(node.func.value, ast.Name) or node.func.value.id != "channels":
+                continue
+            if node.func.attr in v33_flag_methods and node.args:
+                last = node.args[-1]
+                self.assertFalse(
+                    isinstance(last, ast.Constant) and last.value is True,
+                    msg=f"{node.func.attr} still passes API-v33 useGlobalIndex=True",
+                )
+
+    def test_builtin_eq_is_feature_detected(self):
+        self.assertIn('missing = [name for name in required if not callable(getattr(mixer, name, None))]', self.source)
+        self.assertIn('Use an EQ plugin through fl_param instead.', self.source)
     def test_embedded_json_codec_round_trip(self):
         start = self.source.index("_JSON_ESCAPE_MAP = {")
         end = self.source.index("\nimport arrangement", start)
