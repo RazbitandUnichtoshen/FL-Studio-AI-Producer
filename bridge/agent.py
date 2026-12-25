@@ -259,7 +259,8 @@ async def call_local_tool(
                     content.append({"type": "text", "text": getattr(item, "text", "")})
                 else:
                     content.append({"type": getattr(item, "type", "unknown")})
-            return {"isError": bool(result.isError), "content": content}
+            is_error = getattr(result, "isError", getattr(result, "is_error", False))
+            return {"isError": bool(is_error), "content": content}
 
 
 async def run_task(
@@ -368,7 +369,7 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
             cause = getattr(error, "__cause__", None)
             if cause and not nested:
                 lines.append(explain_error(cause, depth + 1))
-            return "\\n".join(lines)
+            return "\n".join(lines)
         result_content = json.dumps(
             {
                 "schema_version": 1,
