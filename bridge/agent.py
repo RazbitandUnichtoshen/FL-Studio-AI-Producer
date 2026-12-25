@@ -24,8 +24,11 @@ CONFIG_PATH = APP_DIR / "config.json"
 API = "https://api.github.com"
 MAX_TASK_BYTES = 32_000
 MAX_RESULT_BYTES = 200_000
-# Keep this allowlist read-only. Add write tools only with a local approval flow.
+# Read tools run immediately. Edit tools are permitted only inside FL-MCP draft mode.
 ALLOWED_TOOLS = {"fl_status", "fl_list"}
+DRAFT_TOOLS = {"fl_notes", "fl_steps", "fl_set", "fl_param"}
+APPROVAL_TTL_SECONDS = 30 * 60
+APPROVAL_DIR = APP_DIR / "approvals"
 
 
 def load_config() -> dict[str, Any]:
@@ -96,6 +99,85 @@ def validate_pending_path(path: Any, queue_root: str, filename: str) -> str:
     return expected
 
 
+def validate_draft_call(tool: Any, args: Any) -> dict[str, Any]:
+    """Restrict remote edits to known FL-MCP tools and actual edit-shaped arguments."""
+    if tool not in DRAFT_TOOLS:
+        raise ValueError(f"Tool is not permitted in draft mode: {tool!r}.")
+    if not isinstance(args, dict):
+        raise ValueError("arguments must be a JSON object.")
+
+    schemas = {
+        "fl_notes": {"notes", "chords", "delete", "transform", "clear", "replace", "channel", "pattern", "read", "apply", "preview"},
+        "fl_steps": {"channel", "on", "off", "clear", "pattern", "velocity", "pitch", "length", "grid", "swing"},
+        "fl_set": {"kind", "index", "name", "color", "volume", "pan", "mute", "solo", "fx", "send", "level", "stereo", "arm", "select"},
+        "fl_param": {"target", "index", "slot", "view", "find", "param", "value", "real", "settings", "preset", "start", "limit"},
+    }
+    unknown = set(args) - schemas[tool]
+    if unknown:
+        raise ValueError(f"{tool} received unsupported arguments: {', '.join(sorted(unknown))}.")
+
+    if tool == "fl_notes":
+        if args.get("apply") is True or args.get("clear") == "queue" or args.get("preview") is True:
+            raise ValueError("fl_notes apply, queue clearing and live preview are not allowed from remote tasks.")
+        if not any(k in args for k in ("notes", "chords", "delete", "transform")):
+            raise ValueError("fl_notes draft call must contain notes, chords, delete or transform.")
+        if "notes" in args and (not isinstance(args["notes"], list) or len(args["notes"]) > 5000):
+            raise ValueError("notes must be a list of at most 5000 entries.")
+    elif tool == "fl_steps":
+        if "channel" not in args or not any(k in args for k in ("on", "off", "clear", "grid")):
+            raise ValueError("fl_steps needs channel and at least one edit field.")
+    elif tool == "fl_set":
+        if not {"kind", "index"} <= set(args) or not any(
+            k in args for k in ("name", "color", "volume", "pan", "mute", "solo", "fx", "send", "level", "stereo", "arm", "select")
+        ):
+            raise ValueError("fl_set needs kind, index and at least one property to change.")
+    elif tool == "fl_param":
+        if not {"target", "index"} <= set(args):
+            raise ValueError("fl_param needs target and index.")
+        writes = ("settings", "preset", "value", "real")
+        if not any(k in args and args[k] is not None for k in writes):
+            raise ValueError("fl_param draft call must set a parameter, settings or preset.")
+    return args
+
+
+def approval_path(task_id: str) -> Path:
+    return APPROVAL_DIR / f"{safe_task_id(task_id)}.json"
+
+
+def create_local_approval(task_id: str) -> None:
+    task_id = safe_task_id(task_id)
+    APPROVAL_DIR.mkdir(parents=True, exist_ok=True)
+    path = approval_path(task_id)
+    payload = json.dumps({"task_id": task_id, "created_at": time.time()})
+    try:
+        with path.open("x", encoding="utf-8") as handle:
+            handle.write(payload)
+    except FileExistsError:
+        raise SystemExit("An approval marker already exists; start the agent to consume it first.")
+    print(f"Local approval created for task {task_id}. It expires in 30 minutes.")
+
+
+def consume_local_approval(task_id: str) -> None:
+    path = approval_path(task_id)
+    if not path.is_file():
+        raise PermissionError(
+            f"Apply blocked: no local approval for {task_id}. "
+            f"Run Approve-Draft.cmd {task_id} on this PC after reviewing the draft."
+        )
+    try:
+        marker = json.loads(path.read_text(encoding="utf-8"))
+        valid = (
+            marker.get("task_id") == task_id
+            and isinstance(marker.get("created_at"), (int, float))
+            and 0 <= time.time() - marker["created_at"] <= APPROVAL_TTL_SECONDS
+        )
+    except (OSError, ValueError, AttributeError):
+        valid = False
+    path.unlink(missing_ok=True)
+    if not valid:
+        raise PermissionError("Local approval is invalid or expired; approve again on this PC.")
+
+
 def validate_readonly_call(tool: Any, args: Any) -> dict[str, Any]:
     if tool not in ALLOWED_TOOLS:
         raise ValueError(f"Tool is not allow-listed: {tool!r}.")
@@ -134,7 +216,9 @@ def validate_readonly_call(tool: Any, args: Any) -> dict[str, Any]:
     raise ValueError("Unsupported read-only tool.")
 
 
-async def call_local_tool(endpoint: str, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+async def call_local_tool(
+    endpoint: str, tool_name: str, arguments: dict[str, Any], *, draft_only: bool = False
+) -> dict[str, Any]:
     # Import the MCP SDK only when a task is actually run.
     from mcp import ClientSession
     from mcp.client.streamable_http import streamablehttp_client
@@ -143,12 +227,20 @@ async def call_local_tool(endpoint: str, tool_name: str, arguments: dict[str, An
         async with ClientSession(read_stream, write_stream) as session:
             await session.initialize()
             tools = await session.list_tools()
-            available = {tool.name for tool in tools.tools}
+            available = {tool.name: tool for tool in tools.tools}
             if tool_name not in available:
                 raise RuntimeError(
                     f"FL-MCP server does not expose {tool_name}; available tools: "
                     + ", ".join(sorted(available))
                 )
+            if draft_only:
+                schema = getattr(available[tool_name], "inputSchema", {}) or {}
+                properties = schema.get("properties", {})
+                required = schema.get("required", [])
+                if set(arguments) - set(properties):
+                    raise ValueError("Arguments do not match the local FL-MCP tool schema.")
+                if set(required) - set(arguments):
+                    raise ValueError("Required FL-MCP tool arguments are missing.")
             result = await session.call_tool(tool_name, arguments=arguments)
             content = []
             for item in result.content:
@@ -159,19 +251,44 @@ async def call_local_tool(endpoint: str, tool_name: str, arguments: dict[str, An
             return {"isError": bool(result.isError), "content": content}
 
 
-async def run_task(task: dict[str, Any], endpoint: str) -> dict[str, Any]:
+async def run_task(
+    task: dict[str, Any], endpoint: str, *, approval_required: bool = True
+) -> dict[str, Any]:
     task_id = safe_task_id(task.get("task_id"))
     if task.get("schema_version") != 1:
         raise ValueError("Unsupported schema_version.")
-    if task.get("operation") != "mcp_call":
-        raise ValueError("Only operation=mcp_call is supported.")
-    tool = task.get("tool")
-    arguments = validate_readonly_call(tool, task.get("arguments", {}))
-    result = await call_local_tool(endpoint, tool, arguments)
+    operation = task.get("operation")
+
+    if operation == "mcp_call":
+        tool = task.get("tool")
+        arguments = validate_readonly_call(tool, task.get("arguments", {}))
+        result = await call_local_tool(endpoint, tool, arguments)
+    elif operation in {"draft_begin", "draft_review", "draft_discard"}:
+        action = {
+            "draft_begin": {"action": "draft", "value": 1},
+            "draft_review": {"action": "draft"},
+            "draft_discard": {"action": "discard"},
+        }[operation]
+        result = await call_local_tool(endpoint, "fl_transport", action)
+        tool = "fl_transport"
+    elif operation == "draft_call":
+        tool = task.get("tool")
+        arguments = validate_draft_call(tool, task.get("arguments", {}))
+        await call_local_tool(endpoint, "fl_transport", {"action": "draft", "value": 1})
+        result = await call_local_tool(endpoint, tool, arguments, draft_only=True)
+    elif operation == "draft_apply":
+        if approval_required:
+            consume_local_approval(task_id)
+        result = await call_local_tool(endpoint, "fl_transport", {"action": "apply"})
+        tool = "fl_transport"
+    else:
+        raise ValueError("Unsupported operation. Use mcp_call, draft_begin, draft_review, draft_call, draft_discard or draft_apply.")
+
     return {
         "schema_version": 1,
         "task_id": task_id,
         "status": "error" if result["isError"] else "completed",
+        "operation": operation,
         "tool": tool,
         "result": result,
     }
@@ -217,7 +334,11 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
         if safe_task_id(task.get("task_id")) != task_id:
             raise ValueError("task_id must match the pending filename.")
         result = asyncio.run(
-            run_task(task, cfg.get("mcp_endpoint", "http://127.0.0.1:8765/mcp"))
+            run_task(
+                task,
+                cfg.get("mcp_endpoint", "http://127.0.0.1:8765/mcp"),
+                approval_required=True,
+            )
         )
         result_content = json.dumps(result, ensure_ascii=False, indent=2)
     except Exception as exc:
@@ -266,7 +387,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Poll GitHub for safe FL-MCP tasks.")
     parser.add_argument("--once", action="store_true", help="poll once and exit")
     parser.add_argument("--interval", type=int, default=20, help="poll interval in seconds")
+    parser.add_argument("--approve", metavar="TASK_ID", help="create a one-time local approval for a draft_apply task")
     args = parser.parse_args()
+    if args.approve:
+        create_local_approval(args.approve)
+        return
     cfg = load_config()
     repo, branch, token = cfg["repository"], cfg["branch"], cfg["github_token"]
     metadata = github("GET", f"/repos/{repo}", token)
