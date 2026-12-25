@@ -157,25 +157,25 @@ def create_local_approval(task_id: str) -> None:
     print(f"Local approval created for task {task_id}. It expires in 30 minutes.")
 
 
-def consume_local_approval(task_id: str) -> None:
+def local_approval_is_valid(task_id: str) -> bool:
     path = approval_path(task_id)
     if not path.is_file():
-        raise PermissionError(
-            f"Apply blocked: no local approval for {task_id}. "
-            f"Run Approve-Draft.cmd {task_id} on this PC after reviewing the draft."
-        )
+        return False
     try:
         marker = json.loads(path.read_text(encoding="utf-8"))
-        valid = (
+        return (
             marker.get("task_id") == task_id
             and isinstance(marker.get("created_at"), (int, float))
             and 0 <= time.time() - marker["created_at"] <= APPROVAL_TTL_SECONDS
         )
     except (OSError, ValueError, AttributeError):
-        valid = False
-    path.unlink(missing_ok=True)
-    if not valid:
+        return False
+
+
+def consume_local_approval(task_id: str) -> None:
+    if not local_approval_is_valid(task_id):
         raise PermissionError("Local approval is invalid or expired; approve again on this PC.")
+    approval_path(task_id).unlink(missing_ok=True)
 
 
 def validate_readonly_call(tool: Any, args: Any) -> dict[str, Any]:
@@ -333,6 +333,9 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
         task = json.loads(task_bytes.decode("utf-8"))
         if safe_task_id(task.get("task_id")) != task_id:
             raise ValueError("task_id must match the pending filename.")
+        if task.get("operation") == "draft_apply" and not local_approval_is_valid(task_id):
+            print(f"{task_id}: waiting for local approval; task remains pending")
+            return
         result = asyncio.run(
             run_task(
                 task,
