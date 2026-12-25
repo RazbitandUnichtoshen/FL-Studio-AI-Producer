@@ -105,9 +105,9 @@ Review the returned staged summary in the result file and FL-MCP Studio. When yo
 %APPDATA%\\FLStudioAIProducer\\Approve-Draft.cmd apply-draft-01
 ```
 
-The approval is one-use and expires after 30 minutes. It authorizes only the matching `draft_apply` task ID. FL-MCP applies the staged queue under its own undo checkpoint; its result reports the applied count and whether a rollback checkpoint was created. To discard instead, queue `draft_discard`.
+The approval is one-use and expires after 30 minutes. The approval command fetches the exact pending `draft_apply` task and stores its SHA-256 hash locally; if the task contents change after approval, the approval no longer matches and Apply is blocked. FL-MCP applies the staged queue under its own undo checkpoint; its result reports the applied count and whether a rollback checkpoint was created. To discard instead, queue `draft_discard`.
 
-The local approval command must be run on the Windows PC after reviewing the draft. A GitHub task alone cannot authorize Apply.
+The local approval command must be run on the Windows PC after reviewing the draft. It requires the local GitHub config/token so it can hash the exact pending task. A GitHub task alone cannot authorize Apply.
 
 ## Safety boundary
 
