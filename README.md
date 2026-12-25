@@ -32,6 +32,7 @@ The agent must not execute arbitrary commands from GitHub Actions or untrusted r
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Research: existing bridges](docs/RESEARCH.md)
+- [Adapter decision](docs/ADAPTER_DECISION.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Security model](docs/SECURITY.md)
 
