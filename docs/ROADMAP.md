@@ -23,12 +23,15 @@
 - [ ] Verify the complete GitHub → PC → FL-MCP → GitHub round trip.
 
 ## Phase 2 — Safe editing
+- [x] Add a local one-time approval marker for draft_apply tasks; unapproved tasks remain queued.
+- [x] Use FL-MCP draft mode and its built-in apply checkpoint for supported edits.
+- [x] Restrict draft editing to fl_notes, fl_steps, fl_set and fl_param with local tool-schema checks.
 - [ ] Add a local approval mechanism; GitHub tasks alone must not authorize destructive edits.
-- [ ] Use FL-MCP draft mode and checkpoints for all supported edits.
 - [ ] Make a disposable copy of a project before first write test.
 - [ ] Enable selected MIDI, arrangement, mixer and plugin operations.
 - [ ] Verify each edit by reading the project state back.
-- [ ] Add audit logging and rollback handling.
+- [x] Use FL-MCP apply result and undo checkpoint reporting; document rollback path.
+- [ ] Add bridge-side audit logging and rollback handling.
 
 ## Phase 3 — Audio and vocals
 - [ ] Test audio clip placement, slicing, trimming and time/pitch processing.
@@ -44,4 +47,4 @@
 
 ## Current next action
 
-Continue static validation and add a local approval workflow on top of FL-MCP draft/checkpoint/rollback. Then prepare the first PC-side installation test. Do not run installation or builds on the user's PC remotely. The current agent is inspection-only; editing and the standalone EXE are not ready yet.
+Finish static validation of draft operations and prepare the first PC-side installation test. The editing path is implemented but not yet tested against a live FL Studio session. Do not run installation or builds on the user's PC remotely. The current agent is inspection-only; editing and the standalone EXE are not ready yet.
