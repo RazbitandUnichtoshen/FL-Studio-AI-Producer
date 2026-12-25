@@ -14,9 +14,13 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 Uninstallable=no
+; The installer launches uv, which creates Python junctions in the user's profile.
+; RedirectionGuard blocks those unprivileged junctions (Windows error 448).
+; This installer is per-user, writes only to user-writable locations, and does not elevate.
+RedirectionGuard=no
 [Files]
 Source: "..\install-windows.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\bridge\agent.py"; DestDir: "{app}\bridge"; Flags: ignoreversion
 Source: "..\bridge\config.example.json"; DestDir: "{app}\bridge"; Flags: ignoreversion
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoExit -NoProfile -ExecutionPolicy Bypass -File ""{app}\install-windows.ps1"""; Flags: waituntilterminated
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoExit -NoProfile -ExecutionPolicy Bypass -File ""{app}\install-windows.ps1"""; Flags: waituntilterminated
