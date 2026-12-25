@@ -35,6 +35,11 @@ The agent must not execute arbitrary commands from GitHub Actions or untrusted r
 - [Adapter decision](docs/ADAPTER_DECISION.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Security model](docs/SECURITY.md)
+- [GitHub ↔ local bridge](docs/BRIDGE.md)
+
+## Windows setup prototype
+
+The initial bootstrap uses `uv` to manage an isolated Python 3.12 runtime, so Python does not need to be installed system-wide. The first bridge prototype is deliberately read-only and refuses to run while this repository is public. See [bridge setup](docs/BRIDGE.md).
 
 ## License
 
