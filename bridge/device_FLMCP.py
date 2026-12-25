@@ -1487,7 +1487,7 @@ _SETTERS = {
         ),
         "pan": lambda i, v: channels.setChannelPan(i, _num(v, -1, 1, "pan"), midi.PIM_None),
         "mute": lambda i, v: channels.muteChannel(i, 1 if v else 0),
-        "solo": lambda i, v: channels.soloChannel(i, 1 if v else 0),
+        "solo": lambda i, v: _flip(channels.isChannelSolo(i), v, lambda: channels.soloChannel(i)),
         "fx": lambda i, v: channels.setTargetFxTrack(i, _idx(v, 0, _insert_max(), "fx")),
         "select": lambda i, v: channels.selectOneChannel(i) if v else None,
     },
