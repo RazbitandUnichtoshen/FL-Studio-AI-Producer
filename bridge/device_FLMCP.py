@@ -2110,8 +2110,8 @@ def _set_wrapper(i, slot, glob, key, item):
             item, ("1", "true", "on", "yes", "focus"), ("0", "false", "off", "no"), True
         )
         if on:
-            if glob:
-                channels.focusEditor(i, True)
+            if slot == -1:
+                channels.focusEditor(i)
             else:
                 mixer.focusEditor(i, slot)
         return [-1, "fl:focus", 1.0 if on else 0.0, "Focused" if on else "Off", 1]
@@ -2556,7 +2556,18 @@ def _op_gain(r):
 
 
 def _op_eq(r):
-    """Built-in mixer EQ: set frequency (Hz) and gain (dB) of one band, verified by read-back."""
+    """Built-in mixer EQ, when exposed by this FL Studio API build."""
+    required = ["getEqBandCount", "getEqBandwidth", "setEqBandwidth"]
+    if r.get("f") is not None:
+        required.extend(["getEqFrequency", "setEqFrequency"])
+    if r.get("g") is not None:
+        required.extend(["getEqGain", "setEqGain"])
+    missing = [name for name in required if not callable(getattr(mixer, name, None))]
+    if missing:
+        raise ValueError(
+            "Built-in mixer EQ is not exposed by this FL Studio API (%s). "
+            "Use an EQ plugin through fl_param instead." % ", ".join(missing)
+        )
     i = _idx(r["i"], 0, mixer.trackCount() - 2, "track")
     b = _idx(r["b"], 0, mixer.getEqBandCount() - 1, "band")
     keys = [key for key in "fgw" if r.get(key) is not None]
