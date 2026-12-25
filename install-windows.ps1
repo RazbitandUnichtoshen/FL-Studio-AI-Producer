@@ -13,7 +13,7 @@ Write-Host "Uses the Windows certificate store for secure downloads."
 
 # Use Windows native certificate validation, including trusted certificates
 # installed by enterprise networks or local security software.
-$env:UV_NATIVE_TLS = "true"
+$env:UV_SYSTEM_CERTS = "true"
 
 $UvCommand = Get-Command uv -ErrorAction SilentlyContinue
 if ($UvCommand) {
@@ -25,6 +25,7 @@ if (-not $Uv) {
     $Installer = Join-Path $env:TEMP "uv-installer.ps1"
     Invoke-WebRequest "https://astral.sh/uv/install.ps1" -OutFile $Installer
     & powershell -NoProfile -ExecutionPolicy Bypass -File $Installer
+    if ($LASTEXITCODE -ne 0) { throw "uv bootstrap failed with exit code $LASTEXITCODE." }
     $Uv = $UvCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $Uv) { throw "uv installation failed. Reopen PowerShell and run this installer again." }
@@ -64,7 +65,7 @@ $Launcher = Join-Path $AppDir "Start-Agent.cmd"
 @echo off
 setlocal
 set "UV=$($Uv.Replace('"',''))"
-set "UV_NATIVE_TLS=true"
+set "UV_SYSTEM_CERTS=true"
 "%UV%" run --python 3.12 --with "mcp>=2.3,<3" --directory "%APPDATA%\FLStudioAIProducer" "%APPDATA%\FLStudioAIProducer\agent.py"
 pause
 "@ | Set-Content -Encoding ASCII $Launcher
