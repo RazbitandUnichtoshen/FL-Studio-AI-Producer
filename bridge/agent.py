@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import re
@@ -144,7 +145,7 @@ def approval_path(task_id: str) -> Path:
     return APPROVAL_DIR / f"{safe_task_id(task_id)}.json"
 
 
-def create_local_approval(task_id: str) -> None:
+def create_local_approval(task_id: str, task_hash: str) -> None:
     task_id = safe_task_id(task_id)
     APPROVAL_DIR.mkdir(parents=True, exist_ok=True)
     path = approval_path(task_id)
@@ -153,7 +154,7 @@ def create_local_approval(task_id: str) -> None:
         if local_approval_is_valid(task_id):
             raise SystemExit("A valid approval marker already exists; start the agent to consume it first.")
         path.unlink(missing_ok=True)
-    payload = json.dumps({"task_id": task_id, "created_at": time.time()})
+    payload = json.dumps({"task_id": task_id, "task_hash": task_hash, "created_at": time.time()})
     try:
         with path.open("x", encoding="utf-8") as handle:
             handle.write(payload)
@@ -162,7 +163,7 @@ def create_local_approval(task_id: str) -> None:
     print(f"Local approval created for task {task_id}. It expires in 30 minutes.")
 
 
-def local_approval_is_valid(task_id: str) -> bool:
+def local_approval_is_valid(task_id: str, task_hash: str) -> bool:
     path = approval_path(task_id)
     if not path.is_file():
         return False
@@ -170,6 +171,7 @@ def local_approval_is_valid(task_id: str) -> bool:
         marker = json.loads(path.read_text(encoding="utf-8"))
         return (
             marker.get("task_id") == task_id
+            and marker.get("task_hash") == task_hash
             and isinstance(marker.get("created_at"), (int, float))
             and 0 <= time.time() - marker["created_at"] <= APPROVAL_TTL_SECONDS
         )
@@ -177,8 +179,8 @@ def local_approval_is_valid(task_id: str) -> bool:
         return False
 
 
-def consume_local_approval(task_id: str) -> None:
-    if not local_approval_is_valid(task_id):
+def consume_local_approval(task_id: str, task_hash: str) -> None:
+    if not local_approval_is_valid(task_id, task_hash):
         raise PermissionError("Local approval is invalid or expired; approve again on this PC.")
     approval_path(task_id).unlink(missing_ok=True)
 
@@ -257,7 +259,7 @@ async def call_local_tool(
 
 
 async def run_task(
-    task: dict[str, Any], endpoint: str, *, approval_required: bool = True
+    task: dict[str, Any], endpoint: str, *, approval_required: bool = True, approval_hash: str = ""
 ) -> dict[str, Any]:
     task_id = safe_task_id(task.get("task_id"))
     if task.get("schema_version") != 1:
@@ -283,7 +285,7 @@ async def run_task(
         result = await call_local_tool(endpoint, tool, arguments, draft_only=True)
     elif operation == "draft_apply":
         if approval_required:
-            consume_local_approval(task_id)
+            consume_local_approval(task_id, approval_hash)
         result = await call_local_tool(endpoint, "fl_transport", {"action": "apply"})
         tool = "fl_transport"
     else:
@@ -338,7 +340,8 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
         task = json.loads(task_bytes.decode("utf-8"))
         if safe_task_id(task.get("task_id")) != task_id:
             raise ValueError("task_id must match the pending filename.")
-        if task.get("operation") == "draft_apply" and not local_approval_is_valid(task_id):
+        task_hash = hashlib.sha256(task_bytes).hexdigest()
+        if task.get("operation") == "draft_apply" and not local_approval_is_valid(task_id, task_hash):
             print(f"{task_id}: waiting for local approval; task remains pending")
             return
         result = asyncio.run(
@@ -346,6 +349,7 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
                 task,
                 cfg.get("mcp_endpoint", "http://127.0.0.1:8765/mcp"),
                 approval_required=True,
+                approval_hash=task_hash,
             )
         )
         result_content = json.dumps(result, ensure_ascii=False, indent=2)
@@ -397,11 +401,20 @@ def main() -> None:
     parser.add_argument("--interval", type=int, default=20, help="poll interval in seconds")
     parser.add_argument("--approve", metavar="TASK_ID", help="create a one-time local approval for a draft_apply task")
     args = parser.parse_args()
-    if args.approve:
-        create_local_approval(args.approve)
-        return
     cfg = load_config()
     repo, branch, token = cfg["repository"], cfg["branch"], cfg["github_token"]
+    if args.approve:
+        task_id = safe_task_id(args.approve)
+        pending_path = f"{cfg['queue_root']}/tasks/pending/{task_id}.json"
+        raw = github("GET", f"/repos/{repo}/contents/{encoded_path(pending_path)}?ref={branch}", token)
+        task_bytes = base64.b64decode(raw["content"], validate=False)
+        if len(task_bytes) > MAX_TASK_BYTES:
+            raise SystemExit("Refusing to approve an oversized task.")
+        task = json.loads(task_bytes.decode("utf-8"))
+        if task.get("task_id") != task_id or task.get("operation") != "draft_apply":
+            raise SystemExit("The pending task does not match this ID or is not a draft_apply task.")
+        create_local_approval(task_id, hashlib.sha256(task_bytes).hexdigest())
+        return
     metadata = github("GET", f"/repos/{repo}", token)
     if not metadata.get("private", False):
         raise SystemExit(
