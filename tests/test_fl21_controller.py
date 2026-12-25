@@ -108,20 +108,23 @@ class FLStudio21ControllerTests(unittest.TestCase):
         calls = [
             node for node in ast.walk(status)
             if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and isinstance(node.func.value, ast.Name)
-            and node.func.value.id == "channels"
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_try"
+            and node.args
+            and isinstance(node.args[0], ast.Attribute)
+            and isinstance(node.args[0].value, ast.Name)
+            and node.args[0].value.id == "channels"
         ]
-        selected = next(node for node in calls if node.func.attr == "selectedChannel")
-        count = next(node for node in calls if node.func.attr == "channelCount")
+        selected = next(node for node in calls if node.args[0].attr == "selectedChannel")
+        count = next(node for node in calls if node.args[0].attr == "channelCount")
         # These flags predate API 30: selectedChannel.indexGlobal since API 5,
         # channelCount.globalCount since API 3. They are NOT the API-v33 flags.
-        self.assertEqual(len(selected.args), 3)
-        self.assertIsInstance(selected.args[2], ast.Constant)
-        self.assertIs(selected.args[2].value, True)
-        self.assertEqual(len(count.args), 1)
-        self.assertIsInstance(count.args[0], ast.Constant)
-        self.assertIs(count.args[0].value, True)
+        self.assertEqual(len(selected.args[1:]), 3)
+        self.assertIsInstance(selected.args[3], ast.Constant)
+        self.assertIs(selected.args[3].value, True)
+        self.assertEqual(len(count.args[1:]), 1)
+        self.assertIsInstance(count.args[1], ast.Constant)
+        self.assertIs(count.args[1].value, True)
 
     def test_api35_builtin_eq_is_guarded_before_any_eq_call(self):
         tree = ast.parse(self.source)
