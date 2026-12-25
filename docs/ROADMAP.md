@@ -41,4 +41,4 @@
 
 ## Current next action
 
-Make the repository private before enabling the task queue. Then, when the user is at the PC, confirm Windows and FL Studio versions and test the read-only local connection. Do not install or run anything on the user's PC remotely.
+Use the existing private ChatGPT-Archive repository for the task queue; keep this source repository public. Then, when the user is at the PC, confirm Windows and FL Studio versions and test the read-only local connection. Do not install or run anything on the user's PC remotely.
