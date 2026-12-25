@@ -177,6 +177,12 @@ def main() -> None:
     args = parser.parse_args()
     cfg = load_config()
     repo, branch, token = cfg["repository"], cfg["branch"], cfg["github_token"]
+    metadata = github("GET", f"/repos/{repo}", token)
+    if not metadata.get("private", False):
+        raise SystemExit(
+            "Safety stop: this GitHub repository is public. Make it private before "
+            "enabling the task bridge, so task descriptions and results are not exposed."
+        )
     print(f"FL Studio AI Producer bridge; repo={repo}; branch={branch}")
     while True:
         try:
