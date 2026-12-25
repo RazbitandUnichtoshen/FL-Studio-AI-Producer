@@ -12,7 +12,7 @@ Audio and project files remain on the PC unless a future feature is explicitly e
 
 `install-windows.ps1` installs `uv` and uses its managed Python 3.12 runtime. It does not require the user to install Python or configure PATH. It installs the upstream `fl-mcp[audio]` tool from its GitHub source. The `audio` extra enables CPU-based audio analysis and processing dependencies; no local language model or GPU is installed.
 
-The bridge agent runs in its own uv-managed environment with the MCP client SDK. The installer sets `UV_SYSTEM_CERTS=true` so uv uses the Windows certificate store on networks that install their own trusted CA. A future release can ship a signed standalone Windows executable; that packaging work is not complete yet.
+The bridge agent runs in its own uv-managed environment with the MCP client SDK. The installer disables Inno Setup RedirectionGuard for its own per-user bootstrap process because uv must create Python junctions in the user profile; it does not elevate or write to protected system locations. A future release can ship a signed standalone Windows executable; that packaging work is not complete yet.
 
 ## Setup
 
