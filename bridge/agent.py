@@ -148,6 +148,11 @@ def create_local_approval(task_id: str) -> None:
     task_id = safe_task_id(task_id)
     APPROVAL_DIR.mkdir(parents=True, exist_ok=True)
     path = approval_path(task_id)
+    # An expired marker must not permanently prevent a fresh approval.
+    if path.exists():
+        if local_approval_is_valid(task_id):
+            raise SystemExit("A valid approval marker already exists; start the agent to consume it first.")
+        path.unlink(missing_ok=True)
     payload = json.dumps({"task_id": task_id, "created_at": time.time()})
     try:
         with path.open("x", encoding="utf-8") as handle:
