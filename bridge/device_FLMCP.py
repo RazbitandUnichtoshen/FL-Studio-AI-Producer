@@ -1294,17 +1294,19 @@ PL_COLS = ["i", "name", "mute", "solo"]
 
 
 def _ch_row(i):
-    t = channels.getChannelType(i, True)
+    # FL Studio 21 exposes grouped channel indexes only. The useGlobalIndex
+    # argument on these channels.* functions was added in API v33.
+    t = channels.getChannelType(i)
     plug = plugins.getPluginName(i, -1, False, True) if t in (1, 2) else ""
     return [
         i,
-        channels.getChannelName(i, True),
+        channels.getChannelName(i),
         _CT[t] if 0 <= t < len(_CT) else t,
-        _r(channels.getChannelVolume(i, False, True)),
-        _r(channels.getChannelPan(i, True)),
-        int(channels.isChannelMuted(i, True)),
-        int(channels.isChannelSolo(i, True)),
-        channels.getTargetFxTrack(i, True),
+        _r(channels.getChannelVolume(i, False)),
+        _r(channels.getChannelPan(i)),
+        int(channels.isChannelMuted(i)),
+        int(channels.isChannelSolo(i)),
+        channels.getTargetFxTrack(i),
         plug,
     ]
 
@@ -1357,7 +1359,8 @@ def _pl_row(i):
 
 
 def _mk_channels(everything):
-    return CH_COLS, 0, channels.channelCount(True) - 1, _ch_row
+    # Match the grouped indexes used by FL Studio 21's pre-v33 channel API.
+    return CH_COLS, 0, channels.channelCount() - 1, _ch_row
 
 
 def _mk_mixer(everything):
