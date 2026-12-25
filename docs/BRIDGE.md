@@ -46,4 +46,4 @@ Write operations will be added only after the read-only round trip is verified o
 
 ## Credential handling
 
-The GitHub token is stored locally in the user's AppData folder, not in this repository. For a public repository this token is still required to publish results. Prefer making this repository private before enabling the queue. Use a fine-grained token scoped only to this repository; revoke it if the PC is shared or compromised.
+The GitHub token is stored locally in the user's AppData folder, not in this repository. For a public repository this token is still required to publish results. This repository is currently public. The agent checks repository visibility and refuses to start until it is private. Change visibility in GitHub Settings → Danger Zone before configuring a token or using the queue. Use a fine-grained token scoped only to this repository; revoke it if the PC is shared or compromised.
