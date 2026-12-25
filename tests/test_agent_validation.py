@@ -1,6 +1,11 @@
+import json
+import tempfile
+import time
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from bridge.agent import safe_task_id, validate_draft_call, validate_pending_path, validate_readonly_call
+from bridge.agent import create_local_approval, local_approval_is_valid, safe_task_id, validate_draft_call, validate_pending_path, validate_readonly_call
 
 
 class TaskValidationTests(unittest.TestCase):
@@ -84,6 +89,18 @@ class TaskValidationTests(unittest.TestCase):
             with self.subTest(tool=tool):
                 with self.assertRaises(ValueError):
                     validate_readonly_call(tool, {})
+
+    def test_expired_approval_marker_can_be_renewed(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            approval_dir = Path(temp_dir)
+            marker = approval_dir / "task-01.json"
+            marker.write_text(
+                json.dumps({"task_id": "task-01", "created_at": time.time() - 7200}),
+                encoding="utf-8",
+            )
+            with patch("bridge.agent.APPROVAL_DIR", approval_dir):
+                create_local_approval("task-01")
+                self.assertTrue(local_approval_is_valid("task-01"))
 
 
 if __name__ == "__main__":
