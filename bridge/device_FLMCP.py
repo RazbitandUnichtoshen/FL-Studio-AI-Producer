@@ -2620,7 +2620,7 @@ def _op_grid(r):
     for s, ch in enumerate(g):
         want = ch not in ".0"
         if want != bool(channels.getGridBit(c, s)):
-            channels.setGridBit(c, s, want, True)
+            channels.setGridBit(c, s, want)
         if want:
             on += 1
             vel = round(int(ch, 36) * 127 / 35)
