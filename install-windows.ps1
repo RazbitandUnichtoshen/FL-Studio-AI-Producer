@@ -6,12 +6,20 @@ $UvCandidates = @(
 )
 $FlMcpSource = "fl-mcp[audio] @ https://github.com/Rtur2003/FL-MCP/archive/main.zip"
 
+# Keep managed Python, uv tools and cache out of Roaming AppData. This avoids
+# OneDrive Files On-Demand/reparse-point interference on some Windows PCs.
+$UvDataDir = Join-Path $env:LOCALAPPDATA "FLStudioAIProducer\uv"
+$env:UV_CACHE_DIR = Join-Path $UvDataDir "cache"
+$env:UV_PYTHON_INSTALL_DIR = Join-Path $UvDataDir "python"
+$env:UV_TOOL_DIR = Join-Path $UvDataDir "tools"
+$env:UV_TOOL_BIN_DIR = Join-Path $UvDataDir "bin"
+
 Write-Host "FL Studio AI Producer - Windows setup" -ForegroundColor Cyan
 Write-Host "Uses uv-managed Python 3.12; no system Python installation."
 Write-Host "Installs the existing FL-MCP bridge with CPU audio tools (no local AI model)."
 
 $UvCommand = Get-Command uv -ErrorAction SilentlyContinue
-if ($UvCommand) {
+if ($UvCommand -and $UvCommand.CommandType -eq "Application" -and $UvCommand.Source) {
     $Uv = $UvCommand.Source
 } else {
     $Uv = $UvCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -25,6 +33,7 @@ if (-not $Uv) {
 }
 if (-not $Uv) { throw "uv installation failed. Check the download error above, then rerun the installer." }
 Write-Host "Using uv: $Uv"
+Write-Host "Managed Python location: $env:UV_PYTHON_INSTALL_DIR"
 
 & $Uv python install 3.12
 if ($LASTEXITCODE -ne 0) { throw "Could not install managed Python 3.12. If Windows reports OS error 448, rerun this installer after closing it; this installer build should disable RedirectionGuard for the child process." }
