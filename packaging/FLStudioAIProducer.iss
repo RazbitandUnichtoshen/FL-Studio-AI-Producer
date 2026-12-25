@@ -19,4 +19,4 @@ Source: "..\install-windows.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\bridge\agent.py"; DestDir: "{app}\bridge"; Flags: ignoreversion
 Source: "..\bridge\config.example.json"; DestDir: "{app}\bridge"; Flags: ignoreversion
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-windows.ps1"""; Flags: waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoExit -NoProfile -ExecutionPolicy Bypass -File ""{app}\install-windows.ps1"""; Flags: waituntilterminated
