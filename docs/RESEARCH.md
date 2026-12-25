@@ -40,6 +40,13 @@ Repository: https://github.com/rosasynthesiz/flstudio-mcp
 - Unique ideas worth evaluating: audio analysis, melody/chord/drum extraction and additional mixing helpers.
 - Prefer selective adaptation over running a second controller; its MIT notice must be retained for copied portions.
 - Potential fallback; its Windows setup and compatibility need a hands-on test before adoption.
+- Unique audio helpers confirmed in the current README: `fl_analyze_audio`, `fl_extract_melody`, `fl_extract_chords`, `fl_extract_drums`. These are useful as optional offline analysis helpers; they do not justify running a second FL controller.
+
+## Vocal processing findings
+
+- FL-MCP's audio workflow documents offline pitch/stretch operations and sample chopping; it does not document a dedicated formant-preserving voice transformation tool.
+- Its plugin library includes role-based discovery examples for tools such as Little AlterBoy, Melodyne, Auto-Tune and MAutoPitch. These are plugin candidates, not proof that they are installed or free on the user's PC.
+- Therefore, the vocal chain should be built around FL-MCP's existing plugin-parameter control when a suitable plugin is already available. If no suitable formant tool is installed, evaluate a free plugin separately before promising formant shifting.
 
 ## Other candidates
 
@@ -61,6 +68,6 @@ The GitHub queue is transport only. The local PC performs all DAW work. The queu
 
 ## Current status and caution
 
-FL-MCP's upstream metadata confirms the bridge's `mcp>=2.3,<3` dependency range. Its README also documents an existing desktop app (`fl-mcp app` / `--native`), so we should reuse that rather than create another control panel.
+FL-MCP's upstream metadata confirms the bridge's `mcp>=2.3,<3` dependency range. Its audio playbook documents pitch/stretch/chop operations and the project atlas lists vocal plugin candidates, but a dedicated formant-shift engine is not documented. Its README also documents an existing desktop app (`fl-mcp app` / `--native`), so we should reuse that rather than create another control panel.
 
 The Windows bootstrap and bridge are prototypes, not yet tested on the user's PC. Bridge v0.2 permits read-only `fl_status` and `fl_list` calls only. Editing remains disabled until local approval, backups/checkpoints, draft preview, apply and rollback are implemented and tested.
