@@ -72,6 +72,13 @@ class FLStudio21ControllerTests(unittest.TestCase):
                     isinstance(last, ast.Constant) and last.value is True,
                     msg=f"{node.func.attr} still passes API-v33 useGlobalIndex=True",
                 )
+    def test_channel_note_and_plugin_indexes_are_group_compatible(self):
+        tree = ast.parse(self.source)
+        functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+        note_source = ast.get_source_segment(self.source, functions["_op_note"])
+        self.assertIn("channels.getChannelIndex(c)", note_source)
+        plug_source = ast.get_source_segment(self.source, functions["_plug_ref"])
+        self.assertIn("slot, glob = -1, False", plug_source)
     def test_builtin_eq_is_feature_detected(self):
         self.assertIn('missing = [name for name in required if not callable(getattr(mixer, name, None))]', self.source)
         self.assertIn('Use an EQ plugin through fl_param instead.', self.source)
