@@ -4,43 +4,44 @@ Date: 2026-12-25
 
 ## Selected dependency
 
-**[Rtur2003/FL-MCP](https://github.com/Rtur2003/FL-MCP)** is the first adapter for this project. We use it as an external dependency; we do not copy or fork its implementation into this repository.
+**[Rtur2003/FL-MCP](https://github.com/Rtur2003/FL-MCP)** remains the first adapter. It is installed as an upstream dependency; we do not duplicate its controller, project editor, audio engine or desktop UI.
 
-The upstream README and `pyproject.toml` were rechecked on 2026-12-25.
+The upstream `pyproject.toml` was fetched and checked:
+- Package requires Python `>=3.10,<3.13`.
+- Runtime dependency is `mcp>=2.3,<3`; the bridge launcher's SDK constraint matches it.
+- `audio` is an optional extra; `listen`, `service` and `app` are separate extras.
+- Entry points include `fl-mcp` and `fl-mcp-studio`.
+- MIT licence.
 
-Verified from the upstream project documentation:
-- Windows, macOS and Linux support; FL Studio 2024+; Python 3.10–3.12.
-- 14 core MCP tools, with optional desktop/screen control.
-- Piano-roll notes, project inspection, playlist and automation editing, mixer and plugin parameters, audio chopping/processing, rendering and rollback/checkpoints.
-- A local virtual-MIDI controller and a Streamable HTTP MCP service at `http://127.0.0.1:8765/mcp`.
-- Windows 11 / FL Studio 2025 Producer Edition live verification is reported by the upstream maintainer.
-- MIT licence, as stated by upstream.
+The upstream README documents `fl-mcp app`, `fl-mcp app --native`, the local HTTP service, MIDI onboarding, and draft/journal/checkpoint/rollback workflows. This is upstream documentation, not a successful installation on the user's PC.
 
-This is upstream-reported capability, not a successful installation or compatibility test on the user's PC.
+## Alternatives and licensing
 
-## Other ready-made options reviewed
+- **[rosasynthesiz/flstudio-mcp](https://github.com/rosasynthesiz/flstudio-mcp)** — MIT. Strong candidate for selective feature research: melody/chord/drum helpers, audio analysis and focused mixer/plugin tools.
+- **[ItsKaranJot/Fl-Studio-MCP](https://github.com/ItsKaranJot/Fl-Studio-MCP)** — MIT. Strong candidate for API coverage, REC automation parameters, Edison scripts and FL-internal Python exploration.
+- Both licenses require preserving copyright and permission notices in copies or substantial portions. No source has been copied into this repository yet.
 
-- **[ItsKaranJot/Fl-Studio-MCP](https://github.com/ItsKaranJot/Fl-Studio-MCP)** — README reports 57 focused tools and Windows support. Kept as a fallback candidate.
-- **[rosasynthesiz/flstudio-mcp](https://github.com/rosasynthesiz/flstudio-mcp)** — broad feature set and documented snapshots/readback/rollback. Kept as another fallback.
-- **[DylanCop/fl-studio-mcp](https://github.com/DylanCop/fl-studio-mcp)** — Windows-oriented, but documented limitations around loading plugins and writing notes.
-- **[jagdeepsinghdev/fl-studio-mcp](https://github.com/jagdeepsinghdev/fl-studio-mcp)** — not preferred for this Windows-first project because its README describes macOS as the tested platform.
+## Integration decision
 
-## Why FL-MCP first
-
-It combines the broadest documented workflow relevant to this project with explicit Windows live-test claims, built-in draft mode, edit journal, checkpoints, rollback, self-tests and audio tooling. The bridge can remain a thin transport and approval layer instead of recreating FL Studio control.
+1. Keep FL-MCP as the single active FL Studio controller. Do not install competing MIDI controller scripts side-by-side.
+2. Keep our own code limited to the ChatGPT ↔ private GitHub queue ↔ local MCP gateway, safety/approval logic and producer-specific planning.
+3. Reuse FL-MCP's existing desktop app and native app; do not build a second DAW control panel.
+4. Evaluate alternative tools feature-by-feature. Prefer porting a small independent helper or adapting its logic only when FL-MCP has a real gap.
+5. Preserve original licenses, copyright headers and a third-party NOTICE file for any reused code. Do not merge code until dependencies and controller conflicts are understood.
 
 ## Current implementation state
 
-- GitHub queue lives in the existing private `RazbitandUnichtoshen/ChatGPT-Archive`; source code stays in the public `FL-Studio-AI-Producer` repository.
-- No GitHub Actions runner is required. The Windows agent polls the private queue over outbound HTTPS.
-- The Windows bootstrap uses `uv`-managed Python 3.12, installs upstream `fl-mcp[audio]`, and does not require system Python.
-- Bridge v0.2 supports read-only `fl_status` and `fl_list` calls only.
-- Editing is deliberately disabled until local approval, backups/checkpoints, draft preview, apply and rollback are implemented and tested.
+- Private queue: `RazbitandUnichtoshen/ChatGPT-Archive`; source repo can remain public.
+- No GitHub Actions runner or inbound router port is required.
+- Windows bootstrap uses uv-managed Python 3.12 and upstream `fl-mcp[audio]`.
+- Bridge v0.2 is read-only: `fl_status` and `fl_list`.
+- Pending queue paths are now checked against the exact configured pending directory before download.
+- Editing remains disabled until local approval, draft preview, checkpoint, apply, verification and rollback are implemented and tested.
 
 ## Next steps
 
-1. Complete static tests for task validation, GitHub queue handling and MCP response handling.
-2. Add a local approval flow and safe, reversible editing operations.
-3. Build the Windows installer and later a standalone EXE; do not claim the EXE exists until a release is built and tested.
-4. On the user's PC, verify Windows/FL Studio compatibility, run `fl-mcp doctor` and `fl-mcp selftest`, then test on a disposable project.
-5. Add vocal pitch/formant workflows using free plugins already installed or selected by the user. Do not silently install third-party plugins.
+1. Run static bridge tests and verify the installer in a Windows environment.
+2. Verify FL-MCP with `fl-mcp doctor` and `fl-mcp selftest` on the user's PC.
+3. Build the local approval workflow on top of FL-MCP draft mode/checkpoints.
+4. Selectively prototype any genuinely missing vocal pitch/formant or audio-processing feature.
+5. Package a standalone Windows EXE only after the integration is stable.
