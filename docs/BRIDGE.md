@@ -12,7 +12,7 @@ Audio and project files remain on the PC unless a future feature is explicitly e
 
 `install-windows.ps1` installs `uv` and uses its managed Python 3.12 runtime. It does not require the user to install Python or configure PATH. It installs the upstream `fl-mcp[audio]` tool from its GitHub source. The `audio` extra enables CPU-based audio analysis and processing dependencies; no local language model or GPU is installed.
 
-The bridge agent runs in its own uv-managed environment with the MCP client SDK. A future release can ship a signed standalone Windows executable; that packaging work is not complete yet.
+The bridge agent runs in its own uv-managed environment with the MCP client SDK. The installer sets `UV_SYSTEM_CERTS=true` so uv uses the Windows certificate store on networks that install their own trusted CA. A future release can ship a signed standalone Windows executable; that packaging work is not complete yet.
 
 ## Setup
 
@@ -25,7 +25,7 @@ The bridge agent runs in its own uv-managed environment with the MCP client SDK.
 7. Start FL Studio. Check the connection with `fl-mcp doctor` and `fl-mcp selftest`.
 8. Launch `%APPDATA%\FLStudioAIProducer\Start-Agent.cmd`.
 
-The upstream quick setup and requirements are documented in the [FL-MCP README](https://github.com/Rtur2003/FL-MCP#setup). The upstream desktop interface can be launched with `fl-mcp app` or `fl-mcp app --native`; this project will reuse it rather than ship a duplicate control panel. FL-MCP currently documents Windows 11 / FL Studio 2025 live verification and supports FL Studio 2024+ with Python 3.10–3.12. The user's exact Windows and FL Studio versions have not yet been checked.
+The upstream quick setup and requirements are documented in the [FL-MCP README](https://github.com/Rtur2003/FL-MCP#setup). The upstream desktop interface can be launched with `fl-mcp app` or `fl-mcp app --native`; this project will reuse it rather than ship a duplicate control panel. Current upstream onboarding says its controller scripts cover FL Studio 20–26+, while the documented live verification is Windows 11 / FL Studio 2025. FL Studio 21 is therefore a plausible target, not a verified one: run `fl-mcp doctor` and `fl-mcp selftest` before any editing.
 
 ## Task format
 
