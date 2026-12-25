@@ -90,7 +90,7 @@ class TaskValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_readonly_call(tool, {})
 
-    def test_expired_approval_marker_can_be_renewed(self):
+    def test_expired_approval_marker_can_be_renewed_and_is_content_bound(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             approval_dir = Path(temp_dir)
             marker = approval_dir / "task-01.json"
