@@ -4,9 +4,11 @@ $UvCandidates = @(
     (Join-Path $env:LOCALAPPDATA "Programs\uv\uv.exe"),
     (Join-Path $env:USERPROFILE ".local\bin\uv.exe")
 )
+$FlMcpSource = "fl-mcp[audio] @ https://github.com/Rtur2003/FL-MCP/archive/main.zip"
 
 Write-Host "FL Studio AI Producer - Windows setup" -ForegroundColor Cyan
-Write-Host "Uses an isolated Python 3.12 managed by uv; no system Python installation."
+Write-Host "Uses uv-managed Python 3.12; no system Python installation."
+Write-Host "Installs the existing FL-MCP bridge with CPU audio tools (no local AI model)."
 
 $UvCommand = Get-Command uv -ErrorAction SilentlyContinue
 if ($UvCommand) {
@@ -24,8 +26,15 @@ if (-not $Uv) { throw "uv installation failed. Reopen PowerShell and run this in
 
 & $Uv python install 3.12
 if ($LASTEXITCODE -ne 0) { throw "Could not install managed Python 3.12." }
-& $Uv tool install --python 3.12 "fl-mcp @ https://github.com/Rtur2003/FL-MCP/archive/main.zip"
+
+& $Uv tool install --python 3.12 $FlMcpSource
 if ($LASTEXITCODE -ne 0) { throw "FL-MCP installation failed." }
+
+$ToolBin = (& $Uv tool dir --bin).Trim()
+$FlMcp = Join-Path $ToolBin "fl-mcp.exe"
+if (-not (Test-Path $FlMcp)) {
+    throw "FL-MCP was installed, but fl-mcp.exe was not found in $ToolBin. Check the uv tool installation."
+}
 
 $BridgeSource = Join-Path $PSScriptRoot "bridge\agent.py"
 if (-not (Test-Path $BridgeSource)) {
@@ -38,7 +47,7 @@ $ConfigPath = Join-Path $AppDir "config.json"
 if (-not (Test-Path $ConfigPath)) {
     Copy-Item (Join-Path $PSScriptRoot "bridge\config.example.json") $ConfigPath
     Write-Host "Created $ConfigPath"
-    Write-Host "Add a fine-grained GitHub token with Contents read/write access."
+    Write-Host "Add a fine-grained GitHub token with Contents read/write access to the private ChatGPT-Archive repository."
 }
 
 # Keep the token/config private to the current Windows account.
@@ -49,13 +58,14 @@ $Launcher = Join-Path $AppDir "Start-Agent.cmd"
 @"
 @echo off
 setlocal
-set "UV=$Uv"
-"%UV%" run --python 3.12 --with mcp --directory "%APPDATA%\FLStudioAIProducer" "%APPDATA%\FLStudioAIProducer\agent.py"
+set "UV=$($Uv.Replace('"',''))"
+"%UV%" run --python 3.12 --with "mcp>=2.3,<3" --directory "%APPDATA%\FLStudioAIProducer" "%APPDATA%\FLStudioAIProducer\agent.py"
 pause
 "@ | Set-Content -Encoding ASCII $Launcher
 
 Write-Host ""
 Write-Host "Base installation complete." -ForegroundColor Green
 Write-Host "Next, configure $ConfigPath."
-Write-Host "Then run: uv tool run fl-mcp onboard --install-midi"
+Write-Host "Close FL Studio, then run: $FlMcp onboard --install-midi"
+Write-Host "Follow the MIDI setup instructions. Onboard starts the local HTTP MCP service."
 Write-Host "After FL-MCP is connected to FL Studio, start: $Launcher"
