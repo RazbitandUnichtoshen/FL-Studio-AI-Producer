@@ -245,7 +245,11 @@ async def call_local_tool(
                     + ", ".join(sorted(available))
                 )
             if draft_only:
-                schema = getattr(available[tool_name], "inputSchema", {}) or {}
+                tool_info = available[tool_name]
+                schema = getattr(tool_info, "input_schema", None)
+                if schema is None:
+                    schema = getattr(tool_info, "inputSchema", {})
+                schema = schema or {}
                 properties = schema.get("properties", {})
                 required = schema.get("required", [])
                 if set(arguments) - set(properties):
@@ -259,7 +263,10 @@ async def call_local_tool(
                     content.append({"type": "text", "text": getattr(item, "text", "")})
                 else:
                     content.append({"type": getattr(item, "type", "unknown")})
-            is_error = getattr(result, "isError", getattr(result, "is_error", False))
+            # MCP Python SDK v2 uses snake_case; v1 exposed camelCase.
+            is_error = getattr(result, "is_error", None)
+            if is_error is None:
+                is_error = getattr(result, "isError", False)
             return {"isError": bool(is_error), "content": content}
 
 
@@ -447,13 +454,20 @@ def main() -> None:
             )
             if isinstance(entries, list):
                 for entry in entries:
+                    name = entry.get("name", "")
+                    # GitHub contents directories may contain .gitkeep and other
+                    # placeholders; they are not task files and should be ignored.
+                    if not isinstance(name, str) or name.startswith(".") or not name.endswith(".json"):
+                        continue
                     try:
                         process_one(cfg, entry)
                     except Exception as exc:
-                        print(f"{entry.get('name', '?')}: {exc}", file=sys.stderr)
+                        print(f"{name}: {exc}", file=sys.stderr)
         except RuntimeError as exc:
             if " 404:" not in str(exc):
                 print(exc, file=sys.stderr)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            print(f"Temporary network error; will retry: {exc}", file=sys.stderr)
         if args.once:
             break
         time.sleep(max(5, args.interval))
