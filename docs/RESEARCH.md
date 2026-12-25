@@ -1,51 +1,58 @@
-# Research: existing FL Studio control bridges
+# Research: ready-made FL Studio control bridges
 
-Research checked 2026-12-25. This is a shortlist, not a claim that any project has been tested on the user's PC.
+Research checked 2026-12-25. These are existing projects we can reuse rather than recreating FL Studio's control protocol.
 
-## Candidates
+## 1. Selected: Rtur2003/FL-MCP
 
-### 1. Rtur2003/FL-MCP
-https://github.com/Rtur2003/FL-MCP
+Repository: https://github.com/Rtur2003/FL-MCP
 
-- Describes itself as a local MCP server and desktop studio for FL Studio.
-- README reports 14 core tools, with optional desktop/screen control.
-- Uses several routes where the FL scripting API has limits: MIDI, FL's UI, generated FLP projects and command-line rendering.
-- MIT licensed according to its README.
-- Promising candidate for a Windows-first integration; verify current Windows setup, requirements and supported operations before adopting.
+The upstream README and `pyproject.toml` were inspected directly.
 
-### 2. ItsKaranJot/Fl-Studio-MCP (fl-bridge-mcp)
-https://github.com/ItsKaranJot/Fl-Studio-MCP
+- MIT licensed, according to upstream.
+- Windows, macOS and Linux; FL Studio 2024+; Python 3.10–3.12.
+- 14 core MCP tools, plus opt-in desktop/screen control.
+- Tools cover project inspection, piano-roll notes, playlist and automation edits, mixer, plugin parameters, audio processing, rendering, transport, checkpoints and rollback.
+- Uses a local virtual-MIDI controller and exposes a local Streamable HTTP MCP service at `http://127.0.0.1:8765/mcp`.
+- Upstream documents live verification on Windows 11 with FL Studio 2025 Producer Edition.
+- Upstream quick install uses uv-managed Python 3.12 and `fl-mcp[audio]`; onboarding command is `fl-mcp onboard --install-midi`.
+
+**Decision:** selected as our first adapter. It remains an external dependency; we do not copy its source into this repository.
+
+## 2. Fallback: ItsKaranJot/Fl-Studio-MCP
+
+Repository: https://github.com/ItsKaranJot/Fl-Studio-MCP
 
 - README reports 57 focused tools and a controller-script / virtual-MIDI approach.
 - Claims Windows support through loopMIDI and the built-in winmm API.
-- Promising for broad DAW control with a compact tool surface.
-- Verify license, maintenance, Windows setup and exact editing limitations before adoption.
+- Potential fallback if FL-MCP proves incompatible with the user's FL Studio version or PC.
+- Not selected as first adapter because the inspected FL-MCP workflow documents more complete audio editing, rollback and self-test facilities.
 
-### 3. rosasynthesiz/flstudio-mcp
-https://github.com/rosasynthesiz/flstudio-mcp
+## 3. Fallback: rosasynthesiz/flstudio-mcp
 
-- README reports a large feature set for mixer, plugins, piano roll, playlist, routing and transport.
-- Documents Windows installation using loopMIDI; macOS setup is simpler.
-- Has a safety layer with snapshots, readback and rollback described in its README.
-- Potentially strong option, but more extensive and should be tested for resource use and compatibility.
+Repository: https://github.com/rosasynthesiz/flstudio-mcp
 
-### 4. jagdeepsinghdev/fl-studio-mcp
+- README reports a broad feature set for mixer, plugins, piano roll, playlist, routing and transport.
+- Describes snapshots, readback and rollback.
+- Potential fallback; its Windows setup and compatibility need a hands-on test before adoption.
+
+## Other candidates
+
+### jagdeepsinghdev/fl-studio-mcp
 https://github.com/jagdeepsinghdev/fl-studio-mcp
 
-- README says the project is tested on macOS; Windows support is described as limited/untested.
-- Not the first choice for this Windows-first project.
+README describes macOS as tested and Windows support as limited/untested. Not preferred for this Windows-first project.
 
-### 5. DylanCop/fl-studio-mcp
+### DylanCop/fl-studio-mcp
 https://github.com/DylanCop/fl-studio-mcp
 
-- Documents Windows support, Python 3.10+ and loopMIDI.
-- Covers transport, mixer, channels, plugins, patterns and staged piano-roll notes.
-- README explicitly notes limitations around loading plugins and writing notes.
+Documents Windows support, Python 3.10+ and loopMIDI. Covers transport, mixer, channels, plugins, patterns and staged piano-roll notes. README notes limitations around loading plugins and writing notes.
 
-## Initial recommendation
+## Integration principle
 
-Do not copy an entire bridge into this repository yet. First compare the Windows setup and licenses of candidates 1–3, then select one as an external dependency or optional adapter. Keep our task queue, safety layer, logging and user workflow independent from the chosen bridge.
+MCP is a protocol for connecting an AI client to tools. The presence of an MCP server does not automatically make it callable from this ChatGPT conversation. Our local task bridge provides that missing connection.
 
-## Important distinction
+The GitHub queue is transport only. The local PC performs all DAW work. The queue lives in the existing private `ChatGPT-Archive`; the public source repository does not need to be made private. GitHub Actions and self-hosted runners are not required.
 
-MCP is a protocol for connecting an AI client to tools. The presence of an MCP server does not automatically make it callable from this ChatGPT conversation. Our local agent / GitHub queue is intended to provide that missing connection.
+## Current status and caution
+
+The Windows bootstrap and bridge are prototypes, not yet tested on the user's PC. Bridge v0.2 permits read-only `fl_status` and `fl_list` calls only. Editing remains disabled until local approval, backups/checkpoints, draft preview, apply and rollback are implemented and tested.
