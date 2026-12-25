@@ -3,12 +3,33 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from bridge.agent import create_local_approval, local_approval_is_valid, safe_task_id, validate_draft_call, validate_pending_path, validate_readonly_call
+from bridge.agent import (
+    create_local_approval,
+    get_result_is_error,
+    get_tool_input_schema,
+    local_approval_is_valid,
+    safe_task_id,
+    validate_draft_call,
+    validate_pending_path,
+    validate_readonly_call,
+)
 
 
 class TaskValidationTests(unittest.TestCase):
+    def test_mcp_sdk_schema_field_names(self):
+        schema = {"type": "object", "properties": {"notes": {"type": "array"}}}
+        self.assertEqual(get_tool_input_schema(SimpleNamespace(input_schema=schema)), schema)
+        self.assertEqual(get_tool_input_schema(SimpleNamespace(inputSchema=schema)), schema)
+
+    def test_mcp_sdk_error_field_names(self):
+        self.assertTrue(get_result_is_error(SimpleNamespace(is_error=True)))
+        self.assertTrue(get_result_is_error(SimpleNamespace(isError=True)))
+        self.assertFalse(get_result_is_error(SimpleNamespace(is_error=False)))
+        self.assertFalse(get_result_is_error(SimpleNamespace()))
+
     def test_accepts_safe_task_id(self):
         self.assertEqual(safe_task_id("list-channels_01"), "list-channels_01")
 
