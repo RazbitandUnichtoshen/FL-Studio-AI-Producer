@@ -9,11 +9,6 @@ $FlMcpSource = "fl-mcp[audio] @ https://github.com/Rtur2003/FL-MCP/archive/main.
 Write-Host "FL Studio AI Producer - Windows setup" -ForegroundColor Cyan
 Write-Host "Uses uv-managed Python 3.12; no system Python installation."
 Write-Host "Installs the existing FL-MCP bridge with CPU audio tools (no local AI model)."
-Write-Host "Uses the Windows certificate store for secure downloads."
-
-# Use Windows native certificate validation, including trusted certificates
-# installed by enterprise networks or local security software.
-$env:UV_SYSTEM_CERTS = "true"
 
 $UvCommand = Get-Command uv -ErrorAction SilentlyContinue
 if ($UvCommand) {
@@ -28,13 +23,17 @@ if (-not $Uv) {
     if ($LASTEXITCODE -ne 0) { throw "uv bootstrap failed with exit code $LASTEXITCODE." }
     $Uv = $UvCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
-if (-not $Uv) { throw "uv installation failed. Reopen PowerShell and run this installer again." }
+if (-not $Uv) { throw "uv installation failed. Check the download error above, then rerun the installer." }
+Write-Host "Using uv: $Uv"
 
 & $Uv python install 3.12
-if ($LASTEXITCODE -ne 0) { throw "Could not install managed Python 3.12." }
+if ($LASTEXITCODE -ne 0) { throw "Could not install managed Python 3.12. If Windows reports OS error 448, rerun this installer after closing it; this installer build should disable RedirectionGuard for the child process." }
+$Python = (& $Uv python find 3.12).Trim()
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $Python)) { throw "uv reported Python 3.12 installed, but its interpreter could not be found." }
+Write-Host "Python ready: $Python"
 
-& $Uv tool install --python 3.12 $FlMcpSource
-if ($LASTEXITCODE -ne 0) { throw "FL-MCP installation failed." }
+& $Uv tool install --python "$Python" $FlMcpSource
+if ($LASTEXITCODE -ne 0) { throw "FL-MCP installation failed. Check the package download and dependency error above." }
 
 $ToolBin = (& $Uv tool dir --bin).Trim()
 $FlMcp = Join-Path $ToolBin "fl-mcp.exe"
@@ -65,8 +64,8 @@ $Launcher = Join-Path $AppDir "Start-Agent.cmd"
 @echo off
 setlocal
 set "UV=$($Uv.Replace('"',''))"
-set "UV_SYSTEM_CERTS=true"
-"%UV%" run --python 3.12 --with "mcp>=2.3,<3" --directory "%APPDATA%\FLStudioAIProducer" "%APPDATA%\FLStudioAIProducer\agent.py"
+set "UV_PYTHON=$($Python.Replace('"',''))"
+"%UV%" run --python "%UV_PYTHON%" --with "mcp>=2.3,<3" --directory "%APPDATA%\FLStudioAIProducer" "%APPDATA%\FLStudioAIProducer\agent.py"
 pause
 "@ | Set-Content -Encoding ASCII $Launcher
 
@@ -81,7 +80,8 @@ if "%~1"=="" (
   exit /b 2
 )
 set "UV=$($Uv.Replace('"',''))"
-"%UV%" run --python 3.12 --directory "%APPDATA%\FLStudioAIProducer" "%APPDATA%\FLStudioAIProducer\agent.py" --approve "%~1"
+set "UV_PYTHON=$($Python.Replace('"',''))"
+"%UV%" run --python "%UV_PYTHON%" --directory "%APPDATA%\FLStudioAIProducer" "%APPDATA%\FLStudioAIProducer\agent.py" --approve "%~1"
 pause
 "@ | Set-Content -Encoding ASCII $Approver
 
