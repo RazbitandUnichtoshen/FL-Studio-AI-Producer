@@ -6,7 +6,7 @@ An AI-assisted music production agent for FL Studio. The user describes musical 
 
 **Integration prototype.** The selected ready-made adapter is [Rtur2003/FL-MCP](https://github.com/Rtur2003/FL-MCP). Its upstream README documents 14 MCP tools for project inspection, MIDI, arrangement, plugins, mixer, audio processing, rendering and rollback.
 
-The GitHub bridge is implemented as an inspection-only prototype: it can request FL status and list project items. It cannot edit a song yet. No installation or compatibility test has been performed on the user's PC.
+The GitHub bridge is an inspection-only prototype: it can request FL status and list project items. It cannot edit a song yet. The selected upstream package also includes its own Studio desktop app, native Tkinter control panel, draft queue, edit journal, checkpoints and rollback; we will reuse these instead of building duplicate DAW controls. No installation or compatibility test has been performed on the user's PC.
 
 ## Architecture
 
@@ -30,7 +30,7 @@ The GitHub bridge is implemented as an inspection-only prototype: it can request
 - Windows-first; keep the local computer lightweight.
 - No local large language model or GPU required for basic DAW control.
 - No paid API or plugin required for the initial prototype.
-- The bootstrap uses `uv`-managed Python 3.12; system Python is not required.
+- The bootstrap uses `uv`-managed Python 3.12; system Python is not required. The MCP client SDK pin matches the upstream FL-MCP dependency range (`mcp>=2.3,<3`).
 - Do not upload complete projects/audio by default.
 - Never execute arbitrary shell commands or code from GitHub tasks.
 - Write operations must have local approval, backups/checkpoints, draft preview and rollback.
@@ -40,6 +40,7 @@ The GitHub bridge is implemented as an inspection-only prototype: it can request
 - [Architecture](docs/ARCHITECTURE.md)
 - [Research: ready-made bridges](docs/RESEARCH.md)
 - [Adapter decision](docs/ADAPTER_DECISION.md)
+- [Reuse and licensing notes](docs/REUSE_AND_LICENSES.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Security model](docs/SECURITY.md)
 - [GitHub ↔ local bridge](docs/BRIDGE.md)
