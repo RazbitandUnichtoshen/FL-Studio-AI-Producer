@@ -6,7 +6,7 @@ An AI-assisted music production agent for FL Studio. The user describes musical 
 
 **Integration prototype.** The selected ready-made adapter is [Rtur2003/FL-MCP](https://github.com/Rtur2003/FL-MCP). Its upstream README documents 14 MCP tools for project inspection, MIDI, arrangement, plugins, mixer, audio processing, rendering and rollback.
 
-The bridge now supports read-only inspection plus staged edits through FL-MCP draft mode. Supported staged edit tools are notes, step sequencer, channel/mixer settings and plugin parameters. Applying a staged queue requires a separate one-time approval created on the Windows PC; unapproved Apply tasks remain pending. FL-MCP creates its own undo checkpoint during Apply. This code has not yet been tested against a live FL Studio session or on the user's PC.
+The bridge now supports read-only inspection plus staged edits through FL-MCP draft mode. Supported staged edit tools are notes, step sequencer, channel/mixer settings and plugin parameters. Applying a staged queue requires a separate one-time approval created on the Windows PC; approval is bound to the exact pending task contents and expires after 30 minutes. FL-MCP creates its own undo checkpoint during Apply. This code has not yet been tested against a live FL Studio session or on the user's PC.
 
 ## Architecture
 
@@ -30,7 +30,7 @@ The bridge now supports read-only inspection plus staged edits through FL-MCP dr
 - Windows-first; keep the local computer lightweight.
 - No local large language model or GPU required for basic DAW control.
 - No paid API or plugin required for the initial prototype.
-- The bootstrap uses `uv`-managed Python 3.12; system Python is not required. The MCP client SDK pin matches the upstream FL-MCP dependency range (`mcp>=2.3,<3`).
+- The bootstrap uses `uv`-managed Python 3.12 stored under `%LOCALAPPDATA%` (outside roaming/OneDrive AppData where possible); system Python is not required. The MCP client SDK pin matches the upstream FL-MCP dependency range (`mcp>=2.3,<3`).
 - Do not upload complete projects/audio by default.
 - Never execute arbitrary shell commands or code from GitHub tasks.
 - Write operations must be staged in FL-MCP draft mode; Apply requires a local one-time approval and uses FL-MCP's undo checkpoint/rollback.
