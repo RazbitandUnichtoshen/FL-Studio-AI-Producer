@@ -63,9 +63,25 @@ set "UV=$($Uv.Replace('"',''))"
 pause
 "@ | Set-Content -Encoding ASCII $Launcher
 
+$Approver = Join-Path $AppDir "Approve-Draft.cmd"
+@"
+@echo off
+setlocal
+if "%~1"=="" (
+  echo Usage: Approve-Draft.cmd TASK_ID
+  echo Review the staged changes in FL-MCP Studio before approving.
+  pause
+  exit /b 2
+)
+set "UV=$($Uv.Replace('"',''))"
+"%UV%" run --python 3.12 --directory "%APPDATA%\FLStudioAIProducer" "%APPDATA%\FLStudioAIProducer\agent.py" --approve "%~1"
+pause
+"@ | Set-Content -Encoding ASCII $Approver
+
 Write-Host ""
 Write-Host "Base installation complete." -ForegroundColor Green
 Write-Host "Next, configure $ConfigPath."
 Write-Host "Close FL Studio, then run: $FlMcp onboard --install-midi"
 Write-Host "Follow the MIDI setup instructions. Onboard starts the local HTTP MCP service."
 Write-Host "After FL-MCP is connected to FL Studio, start: $Launcher"
+Write-Host "For a reviewed draft_apply task, run: $Approver TASK_ID"
