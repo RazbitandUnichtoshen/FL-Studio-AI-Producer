@@ -18,21 +18,27 @@ The upstream README and `pyproject.toml` were inspected directly.
 
 **Decision:** selected as our first adapter. It remains an external dependency; we do not copy its source into this repository.
 
-## 2. Fallback: ItsKaranJot/Fl-Studio-MCP
+## 2. Feature donor candidate: ItsKaranJot/Fl-Studio-MCP
 
 Repository: https://github.com/ItsKaranJot/Fl-Studio-MCP
 
 - README reports 57 focused tools and a controller-script / virtual-MIDI approach.
 - Claims Windows support through loopMIDI and the built-in winmm API.
+- MIT license verified from its LICENSE file.
+- Unique ideas worth evaluating: REC automation parameters, Edison audio scripts, and FL-internal Python discovery.
+- Prefer selective adaptation over running a second controller; its MIT notice must be retained for copied portions.
 - Potential fallback if FL-MCP proves incompatible with the user's FL Studio version or PC.
 - Not selected as first adapter because the inspected FL-MCP workflow documents more complete audio editing, rollback and self-test facilities.
 
-## 3. Fallback: rosasynthesiz/flstudio-mcp
+## 3. Feature donor candidate: rosasynthesiz/flstudio-mcp
 
 Repository: https://github.com/rosasynthesiz/flstudio-mcp
 
 - README reports a broad feature set for mixer, plugins, piano roll, playlist, routing and transport.
 - Describes snapshots, readback and rollback.
+- MIT license verified from its LICENSE file.
+- Unique ideas worth evaluating: audio analysis, melody/chord/drum extraction and additional mixing helpers.
+- Prefer selective adaptation over running a second controller; its MIT notice must be retained for copied portions.
 - Potential fallback; its Windows setup and compatibility need a hands-on test before adoption.
 
 ## Other candidates
@@ -54,5 +60,7 @@ MCP is a protocol for connecting an AI client to tools. The presence of an MCP s
 The GitHub queue is transport only. The local PC performs all DAW work. The queue lives in the existing private `ChatGPT-Archive`; the public source repository does not need to be made private. GitHub Actions and self-hosted runners are not required.
 
 ## Current status and caution
+
+FL-MCP's upstream metadata confirms the bridge's `mcp>=2.3,<3` dependency range. Its README also documents an existing desktop app (`fl-mcp app` / `--native`), so we should reuse that rather than create another control panel.
 
 The Windows bootstrap and bridge are prototypes, not yet tested on the user's PC. Bridge v0.2 permits read-only `fl_status` and `fl_list` calls only. Editing remains disabled until local approval, backups/checkpoints, draft preview, apply and rollback are implemented and tested.
