@@ -5,6 +5,7 @@ on:
     paths:
       - 'install-windows.ps1'
       - 'bridge/**'
+      - 'tests/**'
       - 'packaging/**'
       - '.github/workflows/build-windows-installer.yml'
   workflow_dispatch:
