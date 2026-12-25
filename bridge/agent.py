@@ -134,7 +134,8 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
         return
     task = json.loads(task_bytes.decode("utf-8"))
     task_id = safe_task_id(task.get("task_id"))
-    result_path = f"results/{task_id}.json"
+    queue_root = cfg.get("queue_root", "music-agent-queue")
+    result_path = f"{queue_root}/results/{task_id}.json"
     try:
         result = asyncio.run(run_task(task, cfg.get("mcp_endpoint", "http://127.0.0.1:8765/mcp")))
         result_content = json.dumps(result, ensure_ascii=False, indent=2)
@@ -187,7 +188,7 @@ def main() -> None:
     while True:
         try:
             entries = github(
-                "GET", f"/repos/{repo}/contents/tasks/pending?ref={branch}", token
+                "GET", f"/repos/{repo}/contents/{cfg.get('queue_root', 'music-agent-queue')}/tasks/pending?ref={branch}", token
             )
             if isinstance(entries, list):
                 for entry in entries:
