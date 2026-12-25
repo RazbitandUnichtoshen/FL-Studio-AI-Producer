@@ -99,8 +99,9 @@ class TaskValidationTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with patch("bridge.agent.APPROVAL_DIR", approval_dir):
-                create_local_approval("task-01")
-                self.assertTrue(local_approval_is_valid("task-01"))
+                create_local_approval("task-01", "abc123")
+                self.assertTrue(local_approval_is_valid("task-01", "abc123"))
+                self.assertFalse(local_approval_is_valid("task-01", "changed-payload"))
 
 
 if __name__ == "__main__":
