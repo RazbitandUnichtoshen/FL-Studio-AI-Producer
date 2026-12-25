@@ -20,6 +20,36 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertNotIn("os", imports)
         compile(tree, "device_FLMCP.py", "exec")
 
+    def test_channel_listing_uses_fl21_grouped_api(self):
+        tree = ast.parse(self.source)
+        functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+        row = functions["_ch_row"]
+        channel_calls = [
+            node for node in ast.walk(row)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "channels"
+        ]
+        self.assertTrue(channel_calls)
+        for call in channel_calls:
+            self.assertFalse(
+                any(isinstance(arg, ast.Constant) and arg.value is True for arg in call.args),
+                msg="FL Studio 21 channel functions do not accept the API-v33 useGlobalIndex flag",
+            )
+
+        maker = functions["_mk_channels"]
+        count_calls = [
+            node for node in ast.walk(maker)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "channels"
+            and node.func.attr == "channelCount"
+        ]
+        self.assertEqual(len(count_calls), 1)
+        self.assertEqual(len(count_calls[0].args), 0)
     def test_embedded_json_codec_round_trip(self):
         start = self.source.index("_JSON_ESCAPE_MAP = {")
         end = self.source.index("\nimport arrangement", start)
