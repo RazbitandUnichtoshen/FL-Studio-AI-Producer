@@ -101,6 +101,35 @@ class FLStudio21ControllerTests(unittest.TestCase):
             self.assertEqual(ast.literal_eval(match.group(1)), value)
 
 
+
+    def test_channel_solo_uses_api30_toggle_signature(self):
+        tree = ast.parse(self.source)
+        setters = next(
+            node for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "_SETTERS" for target in node.targets)
+        )
+        solo_calls = [
+            node for node in ast.walk(setters)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "channels"
+            and node.func.attr == "soloChannel"
+        ]
+        self.assertEqual(len(solo_calls), 1)
+        self.assertEqual(len(solo_calls[0].args), 1)
+        solo_lambda = next(
+            node for node in ast.walk(setters)
+            if isinstance(node, ast.Lambda)
+            and isinstance(node.body, ast.Call)
+            and isinstance(node.body.func, ast.Name)
+            and node.body.func.id == "_flip"
+            and any(isinstance(arg, ast.Call) and isinstance(arg.func, ast.Attribute)
+                    and arg.func.attr == "isChannelSolo" for arg in node.body.args)
+        )
+        self.assertIsNotNone(solo_lambda)
+
     def test_api30_status_uses_pre33_group_aware_functions(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
