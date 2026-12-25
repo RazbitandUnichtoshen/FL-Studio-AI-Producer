@@ -52,26 +52,26 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertEqual(len(count_calls[0].args), 0)
     def test_no_api_v33_global_channel_flags_remain(self):
         tree = ast.parse(self.source)
-        v33_flag_methods = {
-            "getChannelName", "setChannelName", "getChannelColor", "setChannelColor",
-            "getChannelVolume", "setChannelVolume", "getChannelPan", "setChannelPan",
-            "getChannelType", "isChannelMuted", "muteChannel", "isChannelSolo",
-            "soloChannel", "selectOneChannel", "getTargetFxTrack", "setTargetFxTrack",
-            "getChannelMidiInPort", "getActivityLevel", "getGridBit", "setGridBit",
-            "setStepParameterByIndex",
+        global_flag_positions = {
+            "getChannelName": 2, "setChannelName": 3, "getChannelColor": 2, "setChannelColor": 3,
+            "getChannelVolume": 3, "setChannelVolume": 4, "getChannelPan": 2, "setChannelPan": 4,
+            "getChannelType": 2, "isChannelMuted": 2, "muteChannel": 3, "isChannelSolo": 2,
+            "soloChannel": 2, "selectOneChannel": 2, "getTargetFxTrack": 2, "setTargetFxTrack": 3,
+            "getChannelMidiInPort": 2, "getActivityLevel": 2, "getGridBit": 3, "setGridBit": 4,
+            "setStepParameterByIndex": 6,
         }
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
                 continue
             if not isinstance(node.func.value, ast.Name) or node.func.value.id != "channels":
                 continue
-            if node.func.attr in v33_flag_methods and node.args:
-                last = node.args[-1]
+            required_count = global_flag_positions.get(node.func.attr)
+            if required_count and len(node.args) >= required_count:
+                last = node.args[required_count - 1]
                 self.assertFalse(
                     isinstance(last, ast.Constant) and last.value is True,
                     msg=f"{node.func.attr} still passes API-v33 useGlobalIndex=True",
                 )
-
     def test_builtin_eq_is_feature_detected(self):
         self.assertIn('missing = [name for name in required if not callable(getattr(mixer, name, None))]', self.source)
         self.assertIn('Use an EQ plugin through fl_param instead.', self.source)
