@@ -1043,8 +1043,8 @@ def _read_steps(c, pat, steps):
     out = {}
     for s in steps:
         if isinstance(s, int) and 0 <= s <= 511 and s not in out:
-            on = bool(_try(channels.getGridBit, c, s, True))
-            vel = _try(channels.getCurrentStepParam, c, s, midi.pVelocity, True) if on else None
+            on = bool(_try(channels.getGridBit, c, s))
+            vel = _try(channels.getCurrentStepParam, c, s, midi.pVelocity) if on else None
             out[s] = (on, vel)
     if pat != here:
         _try(patterns.jumpToPattern, here)
@@ -1066,10 +1066,10 @@ def _put_steps(c, pat, old):
     n = 0
     for s, (on, vel) in old.items():
         if bool(_try(channels.getGridBit, c, s, True)) != on:
-            _try(channels.setGridBit, c, s, on, True)
+            _try(channels.setGridBit, c, s, on)
             n += 1
         if on and vel is not None:
-            _try(channels.setStepParameterByIndex, c, pat, s, midi.pVelocity, vel, True)
+            _try(channels.setStepParameterByIndex, c, pat, s, midi.pVelocity, vel)
     if pat != here:
         _try(patterns.jumpToPattern, here)
     return n
@@ -1297,7 +1297,7 @@ def _ch_row(i):
     # FL Studio 21 exposes grouped channel indexes only. The useGlobalIndex
     # argument on these channels.* functions was added in API v33.
     t = channels.getChannelType(i)
-    plug = plugins.getPluginName(i, -1, False, True) if t in (1, 2) else ""
+    plug = plugins.getPluginName(i, -1, False, False) if t in (1, 2) else ""
     return [
         i,
         channels.getChannelName(i),
