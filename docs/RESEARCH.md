@@ -96,3 +96,8 @@ The official Image-Line scripting reference confirms that the grouped channel ca
 The built-in mixer EQ methods `getEqBandCount/getEqGain/getEqFrequency/getEqBandwidth` and setters are API 35. The controller's `_op_eq` checks that the required functions exist before calling them; on API 30 it should report that built-in EQ is unavailable and direct the caller to a plugin EQ instead. Playlist range selection via `arrangement.selectionSet` is API 38 and is explicitly feature-checked before use.
 
 Sources: [Image-Line FL Studio scripting manual](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/midi_scripting.htm), [official API stubs: Channels](https://il-group.github.io/FL-Studio-API-Stubs/midi_controller_scripting/channels/properties/), [Mixer EQ](https://il-group.github.io/FL-Studio-API-Stubs/midi_controller_scripting/mixer/eq/), [Mixer Tracks](https://il-group.github.io/FL-Studio-API-Stubs/midi_controller_scripting/mixer/tracks/).
+
+
+### FL 21 channel-solo correction
+
+A static signature audit found one concrete API-30 defect: `channels.soloChannel` is a toggle function with no state/value parameter. The prior setter passed a second positional value, which is not supported by the FL 21 signature. The setter now reads `channels.isChannelSolo` and calls `soloChannel(index)` only when the requested state differs. A regression test locks the one-argument signature. This is separate from `channels.muteChannel(index, value)`, which does accept a value argument.
