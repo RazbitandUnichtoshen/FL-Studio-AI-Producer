@@ -1,0 +1,22 @@
+name: Test bridge
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'bridge/**'
+      - 'tests/**'
+      - '.github/workflows/test-bridge.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run bridge unit tests
+        shell: pwsh
+        run: python -m unittest discover -s tests -v
