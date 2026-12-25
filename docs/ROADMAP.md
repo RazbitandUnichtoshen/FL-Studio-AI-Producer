@@ -5,6 +5,9 @@
 - [x] Compare ready-made FL Studio MCP projects.
 - [x] Select upstream `Rtur2003/FL-MCP` as the first adapter.
 - [x] Verify upstream package name, extras, Python requirements, MCP endpoint and onboarding command from its README and project metadata.
+- [x] Confirm bridge MCP SDK pin matches upstream `mcp>=2.3,<3`.
+- [x] Verify two additional candidate projects use MIT and record unique feature candidates.
+- [x] Decide to reuse FL-MCP's existing desktop/native UI instead of duplicating it.
 - [ ] Confirm Windows version and FL Studio edition/version when the user is at the PC.
 
 ## Phase 1 — Local connection
@@ -14,6 +17,7 @@
 - [x] Keep the queue in private `ChatGPT-Archive`; source repository may remain public.
 - [x] Add read-only `fl_status` and `fl_list` calls.
 - [x] Add unit tests for task ID and tool-argument validation.
+- [x] Validate each pending task path against the exact configured queue directory.
 - [ ] Run tests and installer checks in a Windows environment.
 - [ ] Verify `fl-mcp doctor` and `fl-mcp selftest` on the user's PC.
 - [ ] Verify the complete GitHub → PC → FL-MCP → GitHub round trip.
@@ -40,4 +44,4 @@
 
 ## Current next action
 
-Finish static validation of bridge v0.2, then prepare the first PC-side installation test. Do not run installation or builds on the user's PC remotely. The current agent is inspection-only; editing and the standalone EXE are not ready yet.
+Continue static validation and add a local approval workflow on top of FL-MCP draft/checkpoint/rollback. Then prepare the first PC-side installation test. Do not run installation or builds on the user's PC remotely. The current agent is inspection-only; editing and the standalone EXE are not ready yet.
