@@ -38,6 +38,17 @@ The upstream README documents `fl-mcp app`, `fl-mcp app --native`, the local HTT
 - Pending queue paths are checked against the exact configured pending directory before download.
 - `draft_apply` requires a one-time local approval marker and uses FL-MCP's checkpoint. The full approval-to-apply workflow and live FL Studio compatibility remain unverified on the user's PC.
 
+## FL Studio 21 / API 30 compatibility
+
+The bundled controller is adapted to the user's FL Studio 21.2.2 build (MIDI scripting API 30):
+
+- Channel Rack operations use group-relative indexes and omit the channel API's `useGlobalIndex` argument, which was added in API v33.
+- Plugin parameter APIs retain their own grouped-index support; channel plugin lookups use group-relative indexes.
+- Step Sequencer reads/writes use the API 30 signatures.
+- MIDI note triggering converts the group-relative channel index to the global index required by `channels.midiNoteOn`.
+- Built-in mixer EQ operations are feature-detected. If this FL build does not expose the required EQ methods, the controller returns a clear unsupported message instead of raising an AttributeError; use an EQ plugin via `fl_param`.
+- The controller and bridge still require an in-FL Studio round-trip test. Static CI cannot prove every host API call or plugin-specific operation works on the user's installation.
+
 ## Next steps
 
 1. Run static bridge tests and verify the installer in a Windows environment.
