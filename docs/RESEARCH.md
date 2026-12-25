@@ -71,3 +71,19 @@ The GitHub queue is transport only. The local PC performs all DAW work. The queu
 FL-MCP's upstream metadata confirms the bridge's `mcp>=2.3,<3` dependency range. Its audio playbook documents pitch/stretch/chop operations and the project atlas lists vocal plugin candidates, but a dedicated formant-shift engine is not documented. Its README also documents an existing desktop app (`fl-mcp app` / `--native`), so we should reuse that rather than create another control panel.
 
 The Windows bootstrap and bridge are prototypes, not yet tested on the user's PC. The bridge permits read-only `fl_status` and `fl_list` calls plus constrained staged edits through FL-MCP draft mode. Apply requires a local one-time approval marker and uses FL-MCP's checkpoint/rollback; the complete workflow remains unverified on the user's PC.
+
+
+## FL Studio 21 compatibility check (2026-12-26)
+
+The selected adapter is **Rtur2003/FL-MCP**, not the Zierax bridge. Comparing the upstream FL-MCP transport with our bundled `bridge/device_FLMCP.py` confirms that the wire contract matches:
+
+- MIDI Control Change framing: `BEGIN=102`, `DATA=103`, `SUM_A=104`, `SUM_B=105`.
+- Request channel 15 / response channel 16 (zero-based channel values 14 and 15).
+- Protocol `1`, controller script revision `11`.
+- The local fork intentionally removes `json` and `os` from the FL-embedded script, substitutes a built-in JSON codec, and forces MIDI-only transport for FL 21.
+
+This means the bridge's MIDI framing is **not** the current suspected cause of the earlier timeout; the server and controller speak the same protocol. The remaining risk is FL API compatibility: current upstream documents FL Studio 2024+ / API 33+, while the user's FL Studio 21.2.2 reports API 30. The local controller already avoids the API-v33 `useGlobalIndex` argument in channel calls, but that does not prove every server operation works on API 30.
+
+Zierax/fl-studio-mcp is useful research but is **not a drop-in replacement**: it uses a different MIDI wake + file/SysEx transport and expects its own controller/server pair. Do not copy its controller over this FL-MCP controller. Its useful transferable ideas are diagnostics, old-interpreter-safe code, and explicit MIDI input/output assignment checks.
+
+**Next verification gate:** when FL is running, run read-only `fl-mcp doctor` / `fl_status` / `fl_list` first and inspect the returned API version and diagnostics. Do not run project edits or the full self-test until the API-30 surface and draft behavior have been checked.
