@@ -18,7 +18,8 @@
 - [x] Add read-only `fl_status` and `fl_list` calls.
 - [x] Add unit tests for task ID and tool-argument validation.
 - [x] Validate each pending task path against the exact configured queue directory.
-- [ ] Run tests and installer checks in a Windows environment.
+- [ ] Run bridge unit tests and syntax checks in a Windows environment.
+- [ ] Run installer checks in a Windows environment.
 - [ ] Verify `fl-mcp doctor` and `fl-mcp selftest` on the user's PC.
 - [ ] Verify the complete GitHub → PC → FL-MCP → GitHub round trip.
 
@@ -26,7 +27,6 @@
 - [x] Add a local one-time approval marker for draft_apply tasks; unapproved tasks remain queued.
 - [x] Use FL-MCP draft mode and its built-in apply checkpoint for supported edits.
 - [x] Restrict draft editing to fl_notes, fl_steps, fl_set and fl_param with local tool-schema checks.
-- [ ] Add a local approval mechanism; GitHub tasks alone must not authorize destructive edits.
 - [ ] Make a disposable copy of a project before first write test.
 - [ ] Enable selected MIDI, arrangement, mixer and plugin operations.
 - [ ] Verify each edit by reading the project state back.
@@ -47,4 +47,4 @@
 
 ## Current next action
 
-Finish static validation of draft operations and prepare the first PC-side installation test. The editing path is implemented but not yet tested against a live FL Studio session. Do not run installation or builds on the user's PC remotely. The current agent is inspection-only; editing and the standalone EXE are not ready yet.
+Run the bridge's unit tests and static syntax checks, then prepare the first PC-side installation test. The draft editing path is implemented but not yet tested against a live FL Studio session. Do not run installation or builds on the user's PC remotely. The current agent is inspection-only; editing and the standalone EXE are not ready yet.
