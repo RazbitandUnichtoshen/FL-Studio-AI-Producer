@@ -34,9 +34,9 @@ The upstream README documents `fl-mcp app`, `fl-mcp app --native`, the local HTT
 - Private queue: `RazbitandUnichtoshen/ChatGPT-Archive`; source repo can remain public.
 - No GitHub Actions runner or inbound router port is required.
 - Windows bootstrap uses uv-managed Python 3.12 and upstream `fl-mcp[audio]`.
-- Bridge v0.2 is read-only: `fl_status` and `fl_list`.
-- Pending queue paths are now checked against the exact configured pending directory before download.
-- Editing remains disabled until local approval, draft preview, checkpoint, apply, verification and rollback are implemented and tested.
+- Read-only calls are limited to `fl_status` and `fl_list`; staged edits are limited to `fl_notes`, `fl_steps`, `fl_set` and `fl_param`.
+- Pending queue paths are checked against the exact configured pending directory before download.
+- `draft_apply` requires a one-time local approval marker and uses FL-MCP's checkpoint. The full approval-to-apply workflow and live FL Studio compatibility remain unverified on the user's PC.
 
 ## Next steps
 
