@@ -18,8 +18,8 @@
 - [x] Add read-only `fl_status` and `fl_list` calls.
 - [x] Add unit tests for task ID and tool-argument validation.
 - [x] Validate each pending task path against the exact configured queue directory.
-- [ ] Run bridge unit tests and syntax checks in a Windows environment.
-- [ ] Run installer checks in a Windows environment.
+- [x] Add CI unit tests and Python syntax checks (manual workflow dispatch; no automatic installer builds on every push).
+- [ ] Run installer checks in a Windows environment after the user authorizes a new build.
 - [ ] Verify `fl-mcp doctor` and `fl-mcp selftest` on the user's PC.
 - [ ] Verify the complete GitHub → PC → FL-MCP → GitHub round trip.
 
