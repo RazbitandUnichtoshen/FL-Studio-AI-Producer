@@ -63,15 +63,61 @@ List the project's channels:
 
 The agent writes results to `music-agent-queue/results/<task_id>.json` and removes the pending task only after the result has been published.
 
-## Current safety boundary
+## Draft editing workflow
 
-Bridge prototype 0.2 is inspection-only. It permits:
-- `fl_status` — project/transport status, with optional summary, probe and log fields;
-- `fl_list` — read-only listing of channels, mixer tracks, patterns, playlist tracks or plugins.
+Remote edits are limited to FL-MCP's staged draft queue. The bridge currently permits these task operations:
 
-Arguments are validated locally and bounded. Pending entries must match the exact `<queue_root>/tasks/pending/<task_id>.json` path. Unknown tools, extra arguments, malformed task IDs, oversized task files and non-private queue repositories are rejected. No shell, PowerShell, Python, file-system or arbitrary MCP tool execution is accepted from GitHub.
+- `draft_begin` — enable FL-MCP draft mode.
+- `draft_review` — return FL-MCP's staged draft summary.
+- `draft_call` — stage one constrained edit using only `fl_notes`, `fl_steps`, `fl_set` or `fl_param`.
+- `draft_discard` — discard staged changes.
+- `draft_apply` — apply the staged queue, but only after a one-time approval marker has been created locally on the Windows PC.
 
-**Editing is not enabled yet.** Before allowing changes, the next version must implement a local approval step, project backup/checkpoint, draft preview, explicit apply, result verification and rollback. This is especially important because some FL-MCP operations use project-file editing or UI automation rather than the FL scripting API.
+Example: stage a mixer level change (no project edit is applied yet):
+
+```json
+{
+  "schema_version": 1,
+  "task_id": "draft-mixer-01",
+  "operation": "draft_call",
+  "tool": "fl_set",
+  "arguments": {
+    "kind": "mixer",
+    "index": 2,
+    "volume": 0.65
+  }
+}
+```
+
+Then queue a review task:
+
+```json
+{
+  "schema_version": 1,
+  "task_id": "review-draft-01",
+  "operation": "draft_review"
+}
+```
+
+Review the returned staged summary in the result file and FL-MCP Studio. When you are satisfied, queue a separate `draft_apply` task with a unique ID, for example `apply-draft-01`. The bridge deliberately leaves this task in the pending folder until the local approval command is run:
+
+```bat
+%APPDATA%\\FLStudioAIProducer\\Approve-Draft.cmd apply-draft-01
+```
+
+The approval is one-use and expires after 30 minutes. It authorizes only the matching `draft_apply` task ID. FL-MCP applies the staged queue under its own undo checkpoint; its result reports the applied count and whether a rollback checkpoint was created. To discard instead, queue `draft_discard`.
+
+The local approval command must be run on the Windows PC after reviewing the draft. A GitHub task alone cannot authorize Apply.
+
+## Safety boundary
+
+- Read-only `mcp_call` tasks still permit only `fl_status` and `fl_list`.
+- Draft edits are limited to `fl_notes`, `fl_steps`, `fl_set` and `fl_param`; no arbitrary MCP calls, shell, PowerShell, Python or file-system commands.
+- `fl_notes` cannot remotely trigger immediate apply, clear the whole note queue or play a live preview.
+- FL-MCP draft mode holds supported edits until Apply. Its apply operation creates one undo checkpoint and stops on the first failure, leaving remaining edits staged.
+- Pending entries must match the exact `<queue_root>/tasks/pending/<task_id>.json` path. Task IDs, argument keys, list sizes and task/result byte sizes are bounded.
+- The private GitHub queue is transport only; it is not an approval channel.
+- FL-MCP's own draft/checkpoint/rollback behavior is relied upon; this bridge does not replace it.
 
 ## Credentials and privacy
 
