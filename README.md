@@ -6,7 +6,7 @@ An AI-assisted music production agent for FL Studio. The user describes musical 
 
 **Integration prototype.** The selected ready-made adapter is [Rtur2003/FL-MCP](https://github.com/Rtur2003/FL-MCP). Its upstream README documents 14 MCP tools for project inspection, MIDI, arrangement, plugins, mixer, audio processing, rendering and rollback.
 
-The GitHub bridge is an inspection-only prototype: it can request FL status and list project items. It cannot edit a song yet. The selected upstream package also includes its own Studio desktop app, native Tkinter control panel, draft queue, edit journal, checkpoints and rollback; we will reuse these instead of building duplicate DAW controls. No installation or compatibility test has been performed on the user's PC.
+The bridge now supports read-only inspection plus staged edits through FL-MCP draft mode. Supported staged edit tools are notes, step sequencer, channel/mixer settings and plugin parameters. Applying a staged queue requires a separate one-time approval created on the Windows PC; unapproved Apply tasks remain pending. FL-MCP creates its own undo checkpoint during Apply. This code has not yet been tested against a live FL Studio session or on the user's PC.
 
 ## Architecture
 
@@ -33,7 +33,7 @@ The GitHub bridge is an inspection-only prototype: it can request FL status and 
 - The bootstrap uses `uv`-managed Python 3.12; system Python is not required. The MCP client SDK pin matches the upstream FL-MCP dependency range (`mcp>=2.3,<3`).
 - Do not upload complete projects/audio by default.
 - Never execute arbitrary shell commands or code from GitHub tasks.
-- Write operations must have local approval, backups/checkpoints, draft preview and rollback.
+- Write operations must be staged in FL-MCP draft mode; Apply requires a local one-time approval and uses FL-MCP's undo checkpoint/rollback.
 
 ## Documentation
 
