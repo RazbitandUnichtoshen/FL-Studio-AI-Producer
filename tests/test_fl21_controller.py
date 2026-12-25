@@ -93,7 +93,7 @@ class FLStudio21ControllerTests(unittest.TestCase):
         }
         for assignment, value in expected.items():
             match = re.search(
-                r"^" + re.escape(assignment) + r"\\s*=\\s*(.+)$",
+                r"^" + re.escape(assignment) + r"\s*=\s*(.+)$",
                 self.source,
                 re.MULTILINE,
             )
