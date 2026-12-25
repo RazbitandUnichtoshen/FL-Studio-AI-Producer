@@ -11,6 +11,7 @@ $FlMcpSource = "fl-mcp[audio] @ https://github.com/Rtur2003/FL-MCP/archive/main.
 $UvDataDir = Join-Path $env:LOCALAPPDATA "FLStudioAIProducer\uv"
 $env:UV_CACHE_DIR = Join-Path $UvDataDir "cache"
 $env:UV_PYTHON_INSTALL_DIR = Join-Path $UvDataDir "python"
+$env:UV_PYTHON_BIN_DIR = Join-Path $UvDataDir "python-bin"
 $env:UV_TOOL_DIR = Join-Path $UvDataDir "tools"
 $env:UV_TOOL_BIN_DIR = Join-Path $UvDataDir "bin"
 
