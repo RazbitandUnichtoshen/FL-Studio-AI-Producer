@@ -1368,8 +1368,8 @@ def _mk_mixer(everything):
     # an insert still at its defaults is in use all the same when a channel plays into it
     fed = set()
     if not everything:
-        for c in range(channels.channelCount(True)):
-            fed.add(_try(channels.getTargetFxTrack, c, True))
+        for c in range(channels.channelCount()):
+            fed.add(_try(channels.getTargetFxTrack, c))
 
     def make(i):
         row = _mx_row(i, count)
@@ -1399,8 +1399,8 @@ PG_COLS = ["i", "at", "idx", "slot", "plugin", "name", "params", "presets"]
 
 def _mk_plugins(everything):
     where = []
-    for c in range(channels.channelCount(True)):
-        if channels.getChannelType(c, True) in (1, 2):
+    for c in range(channels.channelCount()):
+        if channels.getChannelType(c) in (1, 2):
             where.append(("c", c, -1))
     slots = _slot_max()
     for t in range(mixer.trackCount() - 1):
@@ -1480,16 +1480,16 @@ def _route(i, send, level):
 
 _SETTERS = {
     "channel": {
-        "name": lambda i, v: channels.setChannelName(i, str(v), True),
-        "color": lambda i, v: channels.setChannelColor(i, _col(v), True),
+        "name": lambda i, v: channels.setChannelName(i, str(v)),
+        "color": lambda i, v: channels.setChannelColor(i, _col(v)),
         "volume": lambda i, v: channels.setChannelVolume(
-            i, _num(v, 0, 1, "volume"), midi.PIM_None, True
+            i, _num(v, 0, 1, "volume"), midi.PIM_None
         ),
-        "pan": lambda i, v: channels.setChannelPan(i, _num(v, -1, 1, "pan"), midi.PIM_None, True),
-        "mute": lambda i, v: channels.muteChannel(i, 1 if v else 0, True),
-        "solo": lambda i, v: channels.soloChannel(i, 1 if v else 0, True),
-        "fx": lambda i, v: channels.setTargetFxTrack(i, _idx(v, 0, _insert_max(), "fx"), True),
-        "select": lambda i, v: channels.selectOneChannel(i, True) if v else None,
+        "pan": lambda i, v: channels.setChannelPan(i, _num(v, -1, 1, "pan"), midi.PIM_None),
+        "mute": lambda i, v: channels.muteChannel(i, 1 if v else 0),
+        "solo": lambda i, v: channels.soloChannel(i, 1 if v else 0),
+        "fx": lambda i, v: channels.setTargetFxTrack(i, _idx(v, 0, _insert_max(), "fx")),
+        "select": lambda i, v: channels.selectOneChannel(i) if v else None,
     },
     "mixer": {
         "name": lambda i, v: mixer.setTrackName(i, str(v)),
@@ -1534,10 +1534,10 @@ _DEFAULT_NAME = {"mixer": "Insert %d", "pattern": "Pattern %d", "playlist": "Tra
 # what a set overwrites and FL's own undo does not bring back
 _GETTERS = {
     "channel": {
-        "name": lambda i: channels.getChannelName(i, True),
-        "color": lambda i: channels.getChannelColor(i, True) & 0xFFFFFF,
-        "mute": lambda i: int(channels.isChannelMuted(i, True)),
-        "fx": lambda i: channels.getTargetFxTrack(i, True),
+        "name": lambda i: channels.getChannelName(i),
+        "color": lambda i: channels.getChannelColor(i) & 0xFFFFFF,
+        "mute": lambda i: int(channels.isChannelMuted(i)),
+        "fx": lambda i: channels.getTargetFxTrack(i),
     },
     "mixer": {
         "name": lambda i: mixer.getTrackName(i),
@@ -1569,7 +1569,7 @@ _EQ_WRITE = {
 }
 
 _BOUNDS = {
-    "channel": lambda: (0, channels.channelCount(True) - 1),
+    "channel": lambda: (0, channels.channelCount() - 1),
     "mixer": lambda: (0, mixer.trackCount() - 2),
     "pattern": lambda: (1, patterns.patternMax()),
     "playlist": lambda: (1, playlist.trackCount()),
@@ -1729,7 +1729,7 @@ def _op_tr(r):
 
 
 def _op_steps(r):
-    c = _idx(r["c"], 0, channels.channelCount(True) - 1, "channel")
+    c = _idx(r["c"], 0, channels.channelCount() - 1, "channel")
     n = _idx(r.get("n") or 16, 1, 256, "length")
     off = [_idx(s, 0, 511, "step") for s in r.get("off") or ()]
     on = [_idx(s, 0, 511, "step") for s in r.get("on") or ()]
@@ -1741,25 +1741,25 @@ def _op_steps(r):
     if p > 0 and p != patterns.patternNumber():
         patterns.jumpToPattern(p)
     pat = patterns.patternNumber()
-    lit = [s for s in range(512) if channels.getGridBit(c, s, True)] if r.get("clear") else []
+    lit = [s for s in range(512) if channels.getGridBit(c, s)] if r.get("clear") else []
     if touched or r.get("clear"):  # a read leaves FL's undo history alone
         _save_undo("FL MCP: steps ch %d" % c)
         _keep_steps(c, lit + touched)
     for s in lit:
-        channels.setGridBit(c, s, False, True)
+        channels.setGridBit(c, s, False)
     for s in off:
-        channels.setGridBit(c, s, False, True)
+        channels.setGridBit(c, s, False)
     for s in on:
-        channels.setGridBit(c, s, True, True)
+        channels.setGridBit(c, s, True)
         if vel is not None:
-            channels.setStepParameterByIndex(c, pat, s, midi.pVelocity, vel, True)
+            channels.setStepParameterByIndex(c, pat, s, midi.pVelocity, vel)
         if pit is not None:
-            channels.setStepParameterByIndex(c, pat, s, midi.pPitch, pit, True)
+            channels.setStepParameterByIndex(c, pat, s, midi.pPitch, pit)
     return {
         "pat": pat,
         "ch": c,
         "n": n,
-        "on": [s for s in range(n) if channels.getGridBit(c, s, True)],
+        "on": [s for s in range(n) if channels.getGridBit(c, s)],
     }
 
 
@@ -1851,7 +1851,7 @@ def _key(text):
 def _plug_ref(r):
     t = r.get("t")
     if t == "channel":
-        i = _idx(r["i"], 0, channels.channelCount(True) - 1, "channel")
+        i = _idx(r["i"], 0, channels.channelCount() - 1, "channel")
         slot, glob = -1, True
     elif t == "mixer":
         i = _idx(r["i"], 0, mixer.trackCount() - 2, "track")
@@ -2273,16 +2273,16 @@ def _plug_io(i, slot, glob):
         "notes": _note_names(i, slot, glob, 48),
     }
     if glob:
-        trk = _try(channels.getTargetFxTrack, i, True)
+        trk = _try(channels.getTargetFxTrack, i)
         if trk is None:
             trk = 0
         out.update(
             {
                 "channel": i,
-                "channel_name": channels.getChannelName(i, True),
-                "channel_type": channels.getChannelType(i, True),
-                "midi_in_port": _try(channels.getChannelMidiInPort, i, True),
-                "activity": _r(_try(channels.getActivityLevel, i, True) or 0.0),
+                "channel_name": channels.getChannelName(i),
+                "channel_type": channels.getChannelType(i),
+                "midi_in_port": _try(channels.getChannelMidiInPort, i),
+                "activity": _r(_try(channels.getActivityLevel, i) or 0.0),
                 "target_track": trk,
                 "target_track_name": _try(mixer.getTrackName, trk),
                 "track_slots_enabled": _try(mixer.isTrackSlotsEnabled, trk),
@@ -2292,9 +2292,9 @@ def _plug_io(i, slot, glob):
         )
     else:
         in_chans = [
-            [c, channels.getChannelName(c, True)]
-            for c in range(channels.channelCount(True))
-            if _try(channels.getTargetFxTrack, c, True) == i
+            [c, channels.getChannelName(c)]
+            for c in range(channels.channelCount())
+            if _try(channels.getTargetFxTrack, c) == i
         ][:32]
         in_trks = []
         for s in range(n_trk):
@@ -2423,9 +2423,9 @@ def _op_roll(r):
     if p > 0:
         patterns.jumpToPattern(p)
     if c >= 0:
-        target = _idx(c, 0, channels.channelCount(True) - 1, "channel")
+        target = _idx(c, 0, channels.channelCount() - 1, "channel")
         prev = _try(channels.selectedChannel, False, 0, True)
-        channels.selectOneChannel(target, True)
+        channels.selectOneChannel(target)
         # FL does not retarget an already-open Piano Roll on selectOneChannel; reopen it cleanly.
         if ui.getVisible(midi.widPianoRoll) and prev != target:
             ui.hideWindow(midi.widPianoRoll)
@@ -2434,7 +2434,7 @@ def _op_roll(r):
     _try(ui.setFocused, midi.widPianoRoll)
     return {
         "pat": patterns.patternNumber(),
-        "ch": channels.selectedChannel(False, 0, True),
+        "ch": channels.selectedChannel(False, 0),
         "ppq": general.getRecPPQ(),
     }
 
@@ -2538,10 +2538,10 @@ def _op_gain(r):
         mid, got, db = _gain_track(i, r)
         return {"v": _r(mid), "db": _db(got), "clamped": abs(got - db) > 0.25}
     elif k == "channel":
-        i = _idx(r["i"], 0, channels.channelCount(True) - 1, "channel")
+        i = _idx(r["i"], 0, channels.channelCount() - 1, "channel")
         setter, getter = (
-            lambda x: channels.setChannelVolume(i, x, midi.PIM_None, True),
-            lambda: channels.getChannelVolume(i, True, True),
+            lambda x: channels.setChannelVolume(i, x, midi.PIM_None),
+            lambda: channels.getChannelVolume(i, True),
         )
     else:
         raise ValueError("target must be mixer or channel")
@@ -2600,14 +2600,14 @@ def _op_markers(r):
 
 
 def _op_note(r):
-    c = _idx(r["c"], 0, channels.channelCount(True) - 1, "channel")
+    c = _idx(r["c"], 0, channels.channelCount() - 1, "channel")
     channels.midiNoteOn(c, _idx(r["n"], 0, 127, "note"), _idx(r.get("v", 100), 0, 127, "velocity"))
     return {"c": c}
 
 
 def _op_grid(r):
     """Replace one channel's steps in a pattern from a string: '.' = off, 1-9/a-z = velocity."""
-    c = _idx(r["c"], 0, channels.channelCount(True) - 1, "channel")
+    c = _idx(r["c"], 0, channels.channelCount() - 1, "channel")
     pat = _idx(r["p"], 1, patterns.patternMax(), "pattern")
     g = str(r["g"])
     if len(g) > 512 or any(ch not in ".0123456789abcdefghijklmnopqrstuvwxyz" for ch in g):
@@ -2619,16 +2619,16 @@ def _op_grid(r):
     on = bad = 0
     for s, ch in enumerate(g):
         want = ch not in ".0"
-        if want != bool(channels.getGridBit(c, s, True)):
+        if want != bool(channels.getGridBit(c, s)):
             channels.setGridBit(c, s, want, True)
         if want:
             on += 1
             vel = round(int(ch, 36) * 127 / 35)
-            channels.setStepParameterByIndex(c, pat, s, midi.pVelocity, vel, True)
+            channels.setStepParameterByIndex(c, pat, s, midi.pVelocity, vel)
             if sw and s % 2:
-                channels.setStepParameterByIndex(c, pat, s, midi.pShift, sw, True)
+                channels.setStepParameterByIndex(c, pat, s, midi.pShift, sw)
     for s in range(len(g)):  # verify what FL actually kept
-        if (g[s] not in ".0") != bool(channels.getGridBit(c, s, True)):
+        if (g[s] not in ".0") != bool(channels.getGridBit(c, s)):
             bad += 1
     return {"on": on, "bad": bad}
 
