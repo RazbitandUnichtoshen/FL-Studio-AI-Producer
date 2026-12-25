@@ -1,0 +1,40 @@
+import ast
+import unittest
+from pathlib import Path
+
+
+class FLStudio21ControllerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = (Path(__file__).parents[1] / "bridge" / "device_FLMCP.py").read_text(encoding="utf-8")
+
+    def test_controller_compiles_without_missing_stdlib_imports(self):
+        tree = ast.parse(self.source)
+        imports = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imports.extend(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imports.append(node.module.split(".")[0])
+        self.assertNotIn("json", imports)
+        self.assertNotIn("os", imports)
+        compile(tree, "device_FLMCP.py", "exec")
+
+    def test_embedded_json_codec_round_trip(self):
+        start = self.source.index("_JSON_ESCAPE_MAP = {")
+        end = self.source.index("\nimport arrangement", start)
+        namespace = {}
+        exec(compile(self.source[start:end], "fl_mcp_json_codec.py", "exec"), namespace)
+        original = {
+            "ascii": "FL MCP",
+            "unicode": "Сломанный Сказ 🎧",
+            "values": [None, True, False, 42, 3.5],
+            "nested": {"quote": 'a"b', "slash": "\\\\"},
+        }
+        encoded = namespace["_json_dumps"](original, indent=0)
+        decoded = namespace["_json_loads"](encoded)
+        self.assertEqual(decoded, original)
+
+
+if __name__ == "__main__":
+    unittest.main()
