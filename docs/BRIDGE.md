@@ -17,14 +17,14 @@ A future release can ship a signed single-file Windows executable. That is a pac
 1. Download and extract this repository.
 2. Open PowerShell in its root folder.
 3. Run `Set-ExecutionPolicy -Scope Process Bypass` and then `.install-windows.ps1`.
-4. Create a GitHub fine-grained personal access token limited to this repository with Contents read/write access.
+4. Create a GitHub fine-grained personal access token limited to the private `RazbitandUnichtoshen/ChatGPT-Archive` repository with Contents read/write access.
 5. Put the token in `%APPDATA%\FLStudioAIProducer\config.json`. Never commit this file.
 6. Run `fl-mcp onboard --install-midi` from a terminal where the FL-MCP command is available, then follow its FL Studio MIDI setup instructions.
 7. Start FL Studio and its FL-MCP service; then launch `%APPDATA%\FLStudioAIProducer\Start-Agent.cmd`.
 
 ## Task format
 
-Place a JSON file in `tasks/pending/`:
+Place a JSON file in `music-agent-queue/tasks/pending/` inside the private `ChatGPT-Archive` repository:
 
 ```json
 {
@@ -36,7 +36,7 @@ Place a JSON file in `tasks/pending/`:
 }
 ```
 
-The agent writes `results/<task_id>.json` and removes the pending task only after publishing the result.
+The agent writes `music-agent-queue/results/<task_id>.json` in the private archive and removes the pending task only after publishing the result.
 
 ## Current safety boundary
 
@@ -46,4 +46,4 @@ Write operations will be added only after the read-only round trip is verified o
 
 ## Credential handling
 
-The GitHub token is stored locally in the user's AppData folder, not in this repository. For a public repository this token is still required to publish results. This repository is currently public. The agent checks repository visibility and refuses to start until it is private. Change visibility in GitHub Settings → Danger Zone before configuring a token or using the queue. Use a fine-grained token scoped only to this repository; revoke it if the PC is shared or compromised.
+The GitHub token is stored locally in the user's AppData folder, not in this repository. For a public repository this token is still required to publish results. The source-code repository is public by design. The agent is configured to poll the separate private `ChatGPT-Archive` repository and checks that the queue repository is private before it starts. Use a fine-grained token scoped only to this repository; revoke it if the PC is shared or compromised.
