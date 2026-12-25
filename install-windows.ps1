@@ -9,6 +9,11 @@ $FlMcpSource = "fl-mcp[audio] @ https://github.com/Rtur2003/FL-MCP/archive/main.
 Write-Host "FL Studio AI Producer - Windows setup" -ForegroundColor Cyan
 Write-Host "Uses uv-managed Python 3.12; no system Python installation."
 Write-Host "Installs the existing FL-MCP bridge with CPU audio tools (no local AI model)."
+Write-Host "Uses the Windows certificate store for secure downloads."
+
+# Use Windows native certificate validation, including trusted certificates
+# installed by enterprise networks or local security software.
+$env:UV_NATIVE_TLS = "true"
 
 $UvCommand = Get-Command uv -ErrorAction SilentlyContinue
 if ($UvCommand) {
@@ -59,6 +64,7 @@ $Launcher = Join-Path $AppDir "Start-Agent.cmd"
 @echo off
 setlocal
 set "UV=$($Uv.Replace('"',''))"
+set "UV_NATIVE_TLS=true"
 "%UV%" run --python 3.12 --with "mcp>=2.3,<3" --directory "%APPDATA%\FLStudioAIProducer" "%APPDATA%\FLStudioAIProducer\agent.py"
 pause
 "@ | Set-Content -Encoding ASCII $Launcher
