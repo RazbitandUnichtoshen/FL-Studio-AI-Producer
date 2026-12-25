@@ -26,10 +26,12 @@
 - [ ] Render short previews for listening.
 
 ## Phase 4 — ChatGPT ↔ PC task queue
-- [ ] Define and validate task/result JSON schemas.
-- [ ] Implement local GitHub polling with a narrowly scoped token.
-- [ ] Add allow-listed operations only; never execute task-supplied shell code.
-- [ ] Add confirmations, backups, audit log and task status handling.
+- [x] Define the first declarative task/result format.
+- [x] Add a local GitHub poller and result publisher.
+- [x] Enforce a strict read-only allow-list (only `fl_status` in prototype 0.1).
+- [x] Refuse to run while the GitHub repository is public.
+- [ ] Verify the end-to-end round trip on the user's Windows PC.
+- [ ] Add draft/edit operations, confirmations, backups and audit log after read-only validation.
 
 ## Phase 5 — Producer workflow
 - [ ] Turn plain-language requests into a proposed edit plan.
@@ -39,4 +41,4 @@
 
 ## Current next action
 
-Confirm the user's Windows version and FL Studio edition/version, then choose the best compatible bridge. Do not install or run anything on the user's PC remotely.
+Make the repository private before enabling the task queue. Then, when the user is at the PC, confirm Windows and FL Studio versions and test the read-only local connection. Do not install or run anything on the user's PC remotely.
