@@ -82,6 +82,24 @@ class FLStudio21ControllerTests(unittest.TestCase):
     def test_builtin_eq_is_feature_detected(self):
         self.assertIn('missing = [name for name in required if not callable(getattr(mixer, name, None))]', self.source)
         self.assertIn('Use an EQ plugin through fl_param instead.', self.source)
+    def test_midi_protocol_matches_fl_mcp_server_contract(self):
+        import re
+
+        expected = {
+            "VERSION": 11,
+            "PROTO": 1,
+            "_IN, _OUT": (14, 15),
+            "_BEGIN, _DATA, _SUM_A, _SUM_B": (102, 103, 104, 105),
+        }
+        for assignment, value in expected.items():
+            match = re.search(
+                r"^" + re.escape(assignment) + r"\\s*=\\s*(.+)$",
+                self.source,
+                re.MULTILINE,
+            )
+            self.assertIsNotNone(match, msg=f"Missing protocol assignment: {assignment}")
+            self.assertEqual(ast.literal_eval(match.group(1)), value)
+
     def test_embedded_json_codec_round_trip(self):
         start = self.source.index("_JSON_ESCAPE_MAP = {")
         end = self.source.index("\nimport arrangement", start)
