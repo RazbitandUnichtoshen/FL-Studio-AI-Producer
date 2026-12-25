@@ -2115,7 +2115,7 @@ def _set_wrapper(i, slot, glob, key, item):
             else:
                 mixer.focusEditor(i, slot)
         return [-1, "fl:focus", 1.0 if on else 0.0, "Focused" if on else "Off", 1]
-    if glob:
+    if slot == -1:
         raise ValueError("%s applies to mixer effect slots only" % key)
     if key == "fl:mix":
         if item.get("r") is not None:
