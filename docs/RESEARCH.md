@@ -70,4 +70,4 @@ The GitHub queue is transport only. The local PC performs all DAW work. The queu
 
 FL-MCP's upstream metadata confirms the bridge's `mcp>=2.3,<3` dependency range. Its audio playbook documents pitch/stretch/chop operations and the project atlas lists vocal plugin candidates, but a dedicated formant-shift engine is not documented. Its README also documents an existing desktop app (`fl-mcp app` / `--native`), so we should reuse that rather than create another control panel.
 
-The Windows bootstrap and bridge are prototypes, not yet tested on the user's PC. Bridge v0.2 permits read-only `fl_status` and `fl_list` calls only. Editing remains disabled until local approval, backups/checkpoints, draft preview, apply and rollback are implemented and tested.
+The Windows bootstrap and bridge are prototypes, not yet tested on the user's PC. The bridge permits read-only `fl_status` and `fl_list` calls plus constrained staged edits through FL-MCP draft mode. Apply requires a local one-time approval marker and uses FL-MCP's checkpoint/rollback; the complete workflow remains unverified on the user's PC.
