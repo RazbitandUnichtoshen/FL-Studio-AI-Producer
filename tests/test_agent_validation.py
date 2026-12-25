@@ -1,6 +1,6 @@
 import unittest
 
-from bridge.agent import safe_task_id, validate_readonly_call
+from bridge.agent import safe_task_id, validate_pending_path, validate_readonly_call
 
 
 class TaskValidationTests(unittest.TestCase):
@@ -12,6 +12,24 @@ class TaskValidationTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     safe_task_id(value)
+
+    def test_pending_path_must_match_exact_queue_location(self):
+        self.assertEqual(
+            validate_pending_path(
+                "music-agent-queue/tasks/pending/job-01.json",
+                "music-agent-queue",
+                "job-01.json",
+            ),
+            "music-agent-queue/tasks/pending/job-01.json",
+        )
+        for path in (
+            "music-agent-queue/tasks/pending/../job-01.json",
+            "music-agent-queue/tasks/other/job-01.json",
+            "another-repo/job-01.json",
+        ):
+            with self.subTest(path=path):
+                with self.assertRaises(ValueError):
+                    validate_pending_path(path, "music-agent-queue", "job-01.json")
 
     def test_status_accepts_only_read_arguments(self):
         self.assertEqual(
