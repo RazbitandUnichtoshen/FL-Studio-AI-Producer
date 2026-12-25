@@ -358,12 +358,23 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
         )
         result_content = json.dumps(result, ensure_ascii=False, indent=2)
     except Exception as exc:
+        def explain_error(error: BaseException, depth: int = 0) -> str:
+            prefix = "  " * depth
+            lines = [f"{prefix}{type(error).__name__}: {error}"]
+            nested = getattr(error, "exceptions", None)
+            if nested:
+                for child in nested:
+                    lines.append(explain_error(child, depth + 1))
+            cause = getattr(error, "__cause__", None)
+            if cause and not nested:
+                lines.append(explain_error(cause, depth + 1))
+            return "\\n".join(lines)
         result_content = json.dumps(
             {
                 "schema_version": 1,
                 "task_id": task_id,
                 "status": "error",
-                "error": str(exc)[:1500],
+                "error": explain_error(exc)[:5000],
             },
             ensure_ascii=False,
             indent=2,
