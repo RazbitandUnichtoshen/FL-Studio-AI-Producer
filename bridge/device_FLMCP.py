@@ -1410,7 +1410,7 @@ def _mk_plugins(everything):
 
     def make(i):
         at, idx, slot = where[i]
-        glob = at == "c"
+        glob = False  # FL Studio 21 plugin API accepts grouped channel indexes
         return [
             i,
             at,
@@ -1852,7 +1852,7 @@ def _plug_ref(r):
     t = r.get("t")
     if t == "channel":
         i = _idx(r["i"], 0, channels.channelCount() - 1, "channel")
-        slot, glob = -1, True
+        slot, glob = -1, False  # grouped Channel Rack index works on API v30
     elif t == "mixer":
         i = _idx(r["i"], 0, mixer.trackCount() - 2, "track")
         slots = _slot_max()
@@ -2264,7 +2264,7 @@ def _track_sends(trk, n_trk):
 def _plug_io(i, slot, glob):
     n_trk = mixer.trackCount() - 1
     out = {
-        "kind": "channel" if glob else "mixer",
+        "kind": "channel" if slot == -1 else "mixer",
         "params": plugins.getParamCount(i, slot, glob),
         "presets": plugins.getPresetCount(i, slot, glob),
         "preset": _try(_current_preset, i, slot, glob),
@@ -2272,7 +2272,7 @@ def _plug_io(i, slot, glob):
         "out_voices": _named_series(i, slot, glob, midi.FPN_OutVoice, 16),
         "notes": _note_names(i, slot, glob, 48),
     }
-    if glob:
+    if slot == -1:
         trk = _try(channels.getTargetFxTrack, i)
         if trk is None:
             trk = 0
@@ -2601,7 +2601,7 @@ def _op_markers(r):
 
 def _op_note(r):
     c = _idx(r["c"], 0, channels.channelCount() - 1, "channel")
-    channels.midiNoteOn(c, _idx(r["n"], 0, 127, "note"), _idx(r.get("v", 100), 0, 127, "velocity"))
+    channels.midiNoteOn(channels.getChannelIndex(c), _idx(r["n"], 0, 127, "note"), _idx(r.get("v", 100), 0, 127, "velocity"))
     return {"c": c}
 
 
