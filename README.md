@@ -1,37 +1,44 @@
 # FL Studio AI Producer
 
-An AI-assisted music production agent for FL Studio. The goal is to let the user describe musical changes in plain language while a local, inspectable executor performs safe edits in the open DAW.
+An AI-assisted music production agent for FL Studio. The user describes musical changes in plain language; ChatGPT plans the work, and a local executor performs approved operations in the open DAW.
 
 ## Current status
 
-**Research / architecture stage.** No local FL Studio connection has been installed or tested yet.
+**Integration prototype.** The selected ready-made adapter is [Rtur2003/FL-MCP](https://github.com/Rtur2003/FL-MCP). Its upstream README documents 14 MCP tools for project inspection, MIDI, arrangement, plugins, mixer, audio processing, rendering and rollback.
 
-## Direction
+The GitHub bridge is implemented as an inspection-only prototype: it can request FL status and list project items. It cannot edit a song yet. No installation or compatibility test has been performed on the user's PC.
 
-- Windows-first; keep the local computer lightweight.
-- Use an existing FL Studio control bridge rather than reinventing the DAW protocol.
-- Keep execution local. Audio, projects and plugins stay on the user's PC.
-- Use GitHub as an optional task queue and history channel between ChatGPT and the local agent.
-- Every edit should be reviewable, logged and reversible where possible.
-- No paid services, API keys or local large language model required for the initial prototype.
+## Architecture
+
+- **FL-MCP:** existing local FL Studio controller and MCP server; we do not reinvent its DAW protocol.
+- **Local bridge:** Windows agent polls the task queue and talks to FL-MCP at `127.0.0.1:8765/mcp`.
+- **Private queue:** tasks and results live in `RazbitandUnichtoshen/ChatGPT-Archive`.
+- **This repository:** public source code, docs and installer.
+- **Transport:** outbound GitHub HTTPS polling. GitHub Actions and self-hosted runners are not required.
 
 ## Planned capabilities
 
-1. Inspect the active FL Studio project.
+1. Inspect the active FL Studio project, channels, mixer, plugins and transport.
 2. Create and edit MIDI notes, patterns and arrangements.
 3. Edit mixer levels, routing and loaded plugin parameters.
-4. Arrange and process audio clips; use offline audio tools where the FL scripting API is insufficient.
-5. Build vocal chains and automate pitch, formant and effects using plugins already installed.
-6. Render a preview and report what changed.
+4. Arrange, chop and process audio clips; render previews.
+5. Build vocal chains and use pitch/formant shifting and effects.
+6. Let the user listen, give corrections and request another pass.
 
-## Safety
+## Design constraints
 
-The agent must not execute arbitrary commands from GitHub Actions or untrusted repositories. A local executor should accept only validated, allow-listed operations, require confirmation for destructive actions, create backups before project edits, and keep a local audit log.
+- Windows-first; keep the local computer lightweight.
+- No local large language model or GPU required for basic DAW control.
+- No paid API or plugin required for the initial prototype.
+- The bootstrap uses `uv`-managed Python 3.12; system Python is not required.
+- Do not upload complete projects/audio by default.
+- Never execute arbitrary shell commands or code from GitHub tasks.
+- Write operations must have local approval, backups/checkpoints, draft preview and rollback.
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Research: existing bridges](docs/RESEARCH.md)
+- [Research: ready-made bridges](docs/RESEARCH.md)
 - [Adapter decision](docs/ADAPTER_DECISION.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Security model](docs/SECURITY.md)
@@ -39,7 +46,7 @@ The agent must not execute arbitrary commands from GitHub Actions or untrusted r
 
 ## Windows setup prototype
 
-The initial bootstrap uses `uv` to manage an isolated Python 3.12 runtime, so Python does not need to be installed system-wide. The first bridge prototype is deliberately read-only. Source code may remain public; the task queue is stored separately in the private ChatGPT-Archive repository. See [bridge setup](docs/BRIDGE.md).
+The installer downloads `uv`, installs a managed Python 3.12 runtime and upstream `fl-mcp[audio]`. It does not install Python system-wide. See [bridge setup](docs/BRIDGE.md). The installer and bridge have not yet been tested on the user's PC.
 
 ## License
 
