@@ -228,9 +228,9 @@ async def call_local_tool(
 ) -> dict[str, Any]:
     # Import the MCP SDK only when a task is actually run.
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
 
-    async with streamablehttp_client(endpoint) as (read_stream, write_stream, _):
+    async with streamable_http_client(url=endpoint) as (read_stream, write_stream):
         async with ClientSession(read_stream, write_stream) as session:
             await session.initialize()
             tools = await session.list_tools()
