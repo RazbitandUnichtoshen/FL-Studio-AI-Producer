@@ -8,10 +8,12 @@
 4. Store GitHub credentials only in the local OS credential store or a protected local config file excluded from version control.
 5. Use a fine-grained token scoped to this repository with minimum required permissions.
 6. Validate every task against a strict schema and an allow-list of operations.
-7. Require explicit confirmation for deletion, overwriting, plugin installation, external downloads and other destructive or irreversible actions.
-8. Save a project backup before the first edit in a session and log every change.
-9. Never upload project files or audio unless the user explicitly requests it.
-10. Keep third-party licenses and notices intact.
+7. Keep edits in FL-MCP draft mode; never allow GitHub tasks to invoke Apply directly.
+8. Require a one-time local approval marker, created on the Windows PC, for each draft_apply task. Markers are bound to one task ID and expire after 30 minutes.
+9. Use FL-MCP's built-in apply checkpoint and rollback. Make a disposable copy of the user's project before the first live write test.
+10. Require explicit confirmation for deletion, overwriting, plugin installation, external downloads and other destructive or irreversible actions.
+11. Log every change and never upload project files or audio unless the user explicitly requests it.
+12. Keep third-party licenses and notices intact.
 
 ## Threat model
 
