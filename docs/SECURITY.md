@@ -14,6 +14,7 @@
 10. Require explicit confirmation for deletion, overwriting, plugin installation, external downloads and other destructive or irreversible actions.
 11. Log every change and never upload project files or audio unless the user explicitly requests it.
 12. Keep third-party licenses and notices intact.
+13. The per-user bootstrap installer explicitly disables Inno Setup RedirectionGuard because uv creates user-owned Python junctions. It must remain non-elevated and must not write to shared or privileged system locations.
 
 ## Threat model
 
