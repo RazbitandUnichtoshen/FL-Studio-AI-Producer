@@ -87,3 +87,12 @@ This means the bridge's MIDI framing is **not** the current suspected cause of t
 Zierax/fl-studio-mcp is useful research but is **not a drop-in replacement**: it uses a different MIDI wake + file/SysEx transport and expects its own controller/server pair. Do not copy its controller over this FL-MCP controller. Its useful transferable ideas are diagnostics, old-interpreter-safe code, and explicit MIDI input/output assignment checks.
 
 **Next verification gate:** when FL is running, run read-only `fl-mcp doctor` / `fl_status` / `fl_list` first and inspect the returned API version and diagnostics. Do not run project edits or the full self-test until the API-30 surface and draft behavior have been checked.
+
+
+### API-version cross-check (2026-12-26)
+
+The official Image-Line scripting reference confirms that the grouped channel calls used by this fork are compatible with API 30. The API-v33 change is the optional `useGlobalIndex` argument added to individual channel methods such as `getChannelName`, `getChannelType`, `getGridBit` and `setStepParameterByIndex`. The two `True` arguments in `_op_status` are different, older parameters: `selectedChannel(..., indexGlobal)` exists since API 5 and `channelCount(globalCount)` since API 3. They must not be removed as if they were API-v33 flags.
+
+The built-in mixer EQ methods `getEqBandCount/getEqGain/getEqFrequency/getEqBandwidth` and setters are API 35. The controller's `_op_eq` checks that the required functions exist before calling them; on API 30 it should report that built-in EQ is unavailable and direct the caller to a plugin EQ instead. Playlist range selection via `arrangement.selectionSet` is API 38 and is explicitly feature-checked before use.
+
+Sources: [Image-Line FL Studio scripting manual](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/midi_scripting.htm), [official API stubs: Channels](https://il-group.github.io/FL-Studio-API-Stubs/midi_controller_scripting/channels/properties/), [Mixer EQ](https://il-group.github.io/FL-Studio-API-Stubs/midi_controller_scripting/mixer/eq/), [Mixer Tracks](https://il-group.github.io/FL-Studio-API-Stubs/midi_controller_scripting/mixer/tracks/).
