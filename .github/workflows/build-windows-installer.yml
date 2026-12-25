@@ -1,5 +1,13 @@
 name: Build Windows installer
 on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'install-windows.ps1'
+      - 'bridge/**'
+      - 'tests/**'
+      - 'packaging/**'
+      - '.github/workflows/build-windows-installer.yml'
   workflow_dispatch:
 permissions:
   contents: read
