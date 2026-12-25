@@ -81,6 +81,21 @@ def safe_task_id(value: Any) -> str:
     return task_id
 
 
+def validate_pending_path(path: Any, queue_root: str, filename: str) -> str:
+    """Accept only the exact pending-queue path returned for this task filename."""
+    if not isinstance(path, str) or not isinstance(filename, str):
+        raise ValueError("Pending entry must contain a path and filename.")
+    if filename in ("", ".", "..") or "/" in filename or "\\" in filename:
+        raise ValueError("Invalid pending task filename.")
+    expected = f"{queue_root}/tasks/pending/{filename}"
+    if path != expected:
+        raise ValueError("Pending task path is outside the configured queue.")
+    if not filename.endswith(".json") or filename.startswith("."):
+        raise ValueError("Pending task filename must be a visible .json file.")
+    safe_task_id(Path(filename).stem)
+    return expected
+
+
 def validate_readonly_call(tool: Any, args: Any) -> dict[str, Any]:
     if tool not in ALLOWED_TOOLS:
         raise ValueError(f"Tool is not allow-listed: {tool!r}.")
@@ -186,9 +201,7 @@ def publish_result(repo: str, branch: str, token: str, result_path: str, content
 def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
     token, repo, branch = cfg["github_token"], cfg["repository"], cfg["branch"]
     name = entry.get("name", "")
-    path = entry.get("path", "")
-    if not name.endswith(".json") or name.startswith("."):
-        return
+    path = validate_pending_path(entry.get("path"), cfg["queue_root"], name)
     if entry.get("size", MAX_TASK_BYTES + 1) > MAX_TASK_BYTES:
         print(f"Skip oversized task: {name}")
         return
