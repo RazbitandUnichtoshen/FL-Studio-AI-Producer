@@ -1,6 +1,6 @@
 import unittest
 
-from bridge.agent import safe_task_id, validate_pending_path, validate_readonly_call
+from bridge.agent import safe_task_id, validate_draft_call, validate_pending_path, validate_readonly_call
 
 
 class TaskValidationTests(unittest.TestCase):
@@ -56,6 +56,28 @@ class TaskValidationTests(unittest.TestCase):
             with self.subTest(args=args):
                 with self.assertRaises(ValueError):
                     validate_readonly_call("fl_list", args)
+
+    def test_draft_notes_requires_actual_edits(self):
+        self.assertEqual(
+            validate_draft_call("fl_notes", {"notes": [[60, 0, 1, 100]]}),
+            {"notes": [[60, 0, 1, 100]]},
+        )
+        with self.assertRaises(ValueError):
+            validate_draft_call("fl_notes", {"read": True})
+        with self.assertRaises(ValueError):
+            validate_draft_call("fl_notes", {"notes": [[60, 0, 1, 100]], "apply": True})
+        with self.assertRaises(ValueError):
+            validate_draft_call("fl_notes", {"notes": [], "clear": "queue"})
+
+    def test_draft_tools_are_narrowly_allowlisted(self):
+        self.assertEqual(
+            validate_draft_call("fl_set", {"kind": "mixer", "index": 2, "volume": 0.5}),
+            {"kind": "mixer", "index": 2, "volume": 0.5},
+        )
+        with self.assertRaises(ValueError):
+            validate_draft_call("fl_transport", {"action": "play"})
+        with self.assertRaises(ValueError):
+            validate_draft_call("fl_set", {"kind": "mixer", "index": 2, "shell": "no"})
 
     def test_mutating_tools_are_not_allowlisted(self):
         for tool in ("fl_set", "fl_notes", "fl_transport", "fl_call", "fl_desk"):
