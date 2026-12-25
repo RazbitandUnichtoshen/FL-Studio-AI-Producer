@@ -1,7 +1,7 @@
 """GitHub task-queue bridge for the local FL-MCP service.
 
-The bridge accepts declarative, read-only MCP calls only. It never executes
-shell commands, Python supplied by GitHub, or mutating FL-MCP tools.
+The bridge accepts declarative read-only calls and narrowly allow-listed FL-MCP
+ draft operations. It never executes shell commands or Python supplied by GitHub.
 """
 from __future__ import annotations
 
@@ -151,7 +151,7 @@ def create_local_approval(task_id: str, task_hash: str) -> None:
     path = approval_path(task_id)
     # An expired marker must not permanently prevent a fresh approval.
     if path.exists():
-        if local_approval_is_valid(task_id):
+        if local_approval_is_valid(task_id, task_hash):
             raise SystemExit("A valid approval marker already exists; start the agent to consume it first.")
         path.unlink(missing_ok=True)
     payload = json.dumps({"task_id": task_id, "task_hash": task_hash, "created_at": time.time()})
