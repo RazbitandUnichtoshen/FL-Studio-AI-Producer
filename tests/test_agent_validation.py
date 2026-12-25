@@ -1,0 +1,50 @@
+import unittest
+
+from bridge.agent import safe_task_id, validate_readonly_call
+
+
+class TaskValidationTests(unittest.TestCase):
+    def test_accepts_safe_task_id(self):
+        self.assertEqual(safe_task_id("list-channels_01"), "list-channels_01")
+
+    def test_rejects_path_traversal_and_invalid_ids(self):
+        for value in ("../secret", "a/b", "", ".hidden", "a" * 81):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    safe_task_id(value)
+
+    def test_status_accepts_only_read_arguments(self):
+        self.assertEqual(
+            validate_readonly_call("fl_status", {"include": "summary", "log": True}),
+            {"include": "summary", "log": True},
+        )
+        with self.assertRaises(ValueError):
+            validate_readonly_call("fl_status", {"command": "anything"})
+
+    def test_list_requires_a_supported_kind(self):
+        self.assertEqual(
+            validate_readonly_call("fl_list", {"kind": "channels", "count": 20}),
+            {"kind": "channels", "count": 20},
+        )
+        with self.assertRaises(ValueError):
+            validate_readonly_call("fl_list", {"kind": "unknown"})
+
+    def test_list_bounds_numeric_arguments(self):
+        for args in (
+            {"kind": "channels", "start": -1},
+            {"kind": "channels", "count": 201},
+            {"kind": "channels", "count": True},
+        ):
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    validate_readonly_call("fl_list", args)
+
+    def test_mutating_tools_are_not_allowlisted(self):
+        for tool in ("fl_set", "fl_notes", "fl_transport", "fl_call", "fl_desk"):
+            with self.subTest(tool=tool):
+                with self.assertRaises(ValueError):
+                    validate_readonly_call(tool, {})
+
+
+if __name__ == "__main__":
+    unittest.main()
