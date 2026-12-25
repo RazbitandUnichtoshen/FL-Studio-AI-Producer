@@ -39,7 +39,7 @@ The agent must not execute arbitrary commands from GitHub Actions or untrusted r
 
 ## Windows setup prototype
 
-The initial bootstrap uses `uv` to manage an isolated Python 3.12 runtime, so Python does not need to be installed system-wide. The first bridge prototype is deliberately read-only and refuses to run while this repository is public. See [bridge setup](docs/BRIDGE.md).
+The initial bootstrap uses `uv` to manage an isolated Python 3.12 runtime, so Python does not need to be installed system-wide. The first bridge prototype is deliberately read-only. Source code may remain public; the task queue is stored separately in the private ChatGPT-Archive repository. See [bridge setup](docs/BRIDGE.md).
 
 ## License
 
