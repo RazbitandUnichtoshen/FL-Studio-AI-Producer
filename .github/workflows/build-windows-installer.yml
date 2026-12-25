@@ -10,7 +10,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  actions: write
 jobs:
   build:
     runs-on: windows-latest
@@ -18,12 +17,29 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
+      - name: Locate Inno Setup
+        id: inno
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:ChocolateyInstall\lib\innosetup\tools\ISCC.exe"
+          )
+          $compiler = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $compiler) {
+            Get-ChildItem "$env:ProgramFiles" -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+            throw "ISCC.exe not found. Checked: $($candidates -join '; ')"
+          }
+          "ISCC=$compiler" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Using $compiler"
       - name: Build installer
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" packaging\FLStudioAIProducer.iss
+          & "${{ steps.inno.outputs.ISCC }}" packaging\FLStudioAIProducer.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed" }
+          if (-not (Test-Path dist\FLStudioAIProducer-Setup.exe)) { throw "Installer EXE was not created" }
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
