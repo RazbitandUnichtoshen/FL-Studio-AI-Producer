@@ -141,6 +141,22 @@ def validate_draft_call(tool: Any, args: Any) -> dict[str, Any]:
     return args
 
 
+def get_tool_input_schema(tool_info: Any) -> dict[str, Any]:
+    """Read the tool schema across MCP SDK v1 (camelCase) and v2 (snake_case)."""
+    schema = getattr(tool_info, "input_schema", None)
+    if schema is None:
+        schema = getattr(tool_info, "inputSchema", {})
+    return schema if isinstance(schema, dict) else {}
+
+
+def get_result_is_error(result: Any) -> bool:
+    """Read the tool error flag across MCP SDK v1 and v2."""
+    value = getattr(result, "is_error", None)
+    if value is None:
+        value = getattr(result, "isError", False)
+    return bool(value)
+
+
 def approval_path(task_id: str) -> Path:
     return APPROVAL_DIR / f"{safe_task_id(task_id)}.json"
 
@@ -245,11 +261,7 @@ async def call_local_tool(
                     + ", ".join(sorted(available))
                 )
             if draft_only:
-                tool_info = available[tool_name]
-                schema = getattr(tool_info, "input_schema", None)
-                if schema is None:
-                    schema = getattr(tool_info, "inputSchema", {})
-                schema = schema or {}
+                schema = get_tool_input_schema(available[tool_name])
                 properties = schema.get("properties", {})
                 required = schema.get("required", [])
                 if set(arguments) - set(properties):
@@ -263,11 +275,7 @@ async def call_local_tool(
                     content.append({"type": "text", "text": getattr(item, "text", "")})
                 else:
                     content.append({"type": getattr(item, "type", "unknown")})
-            # MCP Python SDK v2 uses snake_case; v1 exposed camelCase.
-            is_error = getattr(result, "is_error", None)
-            if is_error is None:
-                is_error = getattr(result, "isError", False)
-            return {"isError": bool(is_error), "content": content}
+            return {"isError": get_result_is_error(result), "content": content}
 
 
 async def run_task(
