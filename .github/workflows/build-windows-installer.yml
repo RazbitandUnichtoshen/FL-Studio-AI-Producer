@@ -1,0 +1,33 @@
+name: Build Windows installer
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'install-windows.ps1'
+      - 'bridge/**'
+      - 'packaging/**'
+      - '.github/workflows/build-windows-installer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" packaging\FLStudioAIProducer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed" }
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLStudioAIProducer-Windows-Installer
+          path: dist/FLStudioAIProducer-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
