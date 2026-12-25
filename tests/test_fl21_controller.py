@@ -100,6 +100,75 @@ class FLStudio21ControllerTests(unittest.TestCase):
             self.assertIsNotNone(match, msg=f"Missing protocol assignment: {assignment}")
             self.assertEqual(ast.literal_eval(match.group(1)), value)
 
+
+    def test_api30_status_uses_pre33_group_aware_functions(self):
+        tree = ast.parse(self.source)
+        functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+        status = functions["_op_status"]
+        calls = [
+            node for node in ast.walk(status)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "channels"
+        ]
+        selected = next(node for node in calls if node.func.attr == "selectedChannel")
+        count = next(node for node in calls if node.func.attr == "channelCount")
+        # These flags predate API 30: selectedChannel.indexGlobal since API 5,
+        # channelCount.globalCount since API 3. They are NOT the API-v33 flags.
+        self.assertEqual(len(selected.args), 3)
+        self.assertIsInstance(selected.args[2], ast.Constant)
+        self.assertIs(selected.args[2].value, True)
+        self.assertEqual(len(count.args), 1)
+        self.assertIsInstance(count.args[0], ast.Constant)
+        self.assertIs(count.args[0].value, True)
+
+    def test_api35_builtin_eq_is_guarded_before_any_eq_call(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_eq"
+        )
+        calls = [
+            node for node in ast.walk(function)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "mixer"
+            and node.func.attr.startswith(("getEq", "setEq"))
+        ]
+        guard = next(
+            node for node in function.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "missing" for target in node.targets)
+        )
+        self.assertTrue(calls)
+        self.assertIn("callable(getattr(mixer, name, None))", ast.get_source_segment(self.source, guard))
+        guard_index = function.body.index(guard)
+        eq_call_indexes = [
+            i for i, stmt in enumerate(function.body)
+            if any(call in calls for call in ast.walk(stmt))
+        ]
+        self.assertTrue(eq_call_indexes)
+        self.assertLess(guard_index, min(eq_call_indexes))
+        self.assertTrue(any(
+            isinstance(stmt, ast.If)
+            and isinstance(stmt.test, ast.Name)
+            and stmt.test.id == "missing"
+            for stmt in function.body[guard_index + 1:]
+        ))
+
+    def test_api38_playlist_selection_is_guarded(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_clip"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn('if sel_set is None:', source)
+        self.assertIn('requires FL Studio 24.2+ (API v38+)', source)
+        self.assertLess(source.index('if sel_set is None:'), source.index('sel_set('))
+
     def test_embedded_json_codec_round_trip(self):
         start = self.source.index("_JSON_ESCAPE_MAP = {")
         end = self.source.index("\nimport arrangement", start)
