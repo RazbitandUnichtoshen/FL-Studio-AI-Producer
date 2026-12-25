@@ -47,4 +47,4 @@
 
 ## Current next action
 
-Run the bridge's unit tests and static syntax checks, then prepare the first PC-side installation test. The draft editing path is implemented but not yet tested against a live FL Studio session. Do not run installation or builds on the user's PC remotely. The current agent is inspection-only; editing and the standalone EXE are not ready yet.
+Run the bridge's unit tests and static syntax checks, then prepare the first PC-side installation test. The draft editing path is implemented but not yet tested against a live FL Studio session. Do not run installation or builds on the user's PC remotely.
