@@ -1,30 +1,37 @@
-# GitHub ↔ local FL-MCP bridge (prototype)
+# GitHub ↔ local FL-MCP bridge
 
 ## Why this exists
 
-FL-MCP already exposes a local MCP service at `http://127.0.0.1:8765/mcp`. This project does not reimplement FL Studio's MIDI/controller protocol. The local agent polls a GitHub task queue over outbound HTTPS and calls the local FL-MCP MCP endpoint.
+The project uses the existing [Rtur2003/FL-MCP](https://github.com/Rtur2003/FL-MCP) project to control FL Studio. FL-MCP exposes a local Streamable HTTP MCP endpoint at `http://127.0.0.1:8765/mcp`. Its service binds to loopback; the GitHub bridge does not open router ports.
 
-No inbound router ports are opened. Audio and project files remain on the PC unless a future feature is explicitly enabled.
+The local agent polls a task queue in the private `RazbitandUnichtoshen/ChatGPT-Archive` repository over outbound HTTPS. It calls only the local FL-MCP endpoint. GitHub Actions are not part of this transport.
+
+Audio and project files remain on the PC unless a future feature is explicitly enabled.
 
 ## No system Python required
 
-`install-windows.ps1` installs `uv` and uses its managed Python 3.12 runtime. It does not require the user to install Python or configure PATH. FL-MCP is installed as a separate tool. The bridge agent is launched with the MCP SDK supplied by `uv run`.
+`install-windows.ps1` installs `uv` and uses its managed Python 3.12 runtime. It does not require the user to install Python or configure PATH. It installs the upstream `fl-mcp[audio]` tool from its GitHub source. The `audio` extra enables CPU-based audio analysis and processing dependencies; no local language model or GPU is installed.
 
-A future release can ship a signed single-file Windows executable. That is a packaging step, not a prerequisite for using the managed-runtime installer.
+The bridge agent runs in its own uv-managed environment with the MCP client SDK. A future release can ship a signed standalone Windows executable; that packaging work is not complete yet.
 
 ## Setup
 
 1. Download and extract this repository.
 2. Open PowerShell in its root folder.
-3. Run `Set-ExecutionPolicy -Scope Process Bypass` and then `.install-windows.ps1`.
+3. Run `Set-ExecutionPolicy -Scope Process Bypass`, then `./install-windows.ps1`.
 4. Create a GitHub fine-grained personal access token limited to the private `RazbitandUnichtoshen/ChatGPT-Archive` repository with Contents read/write access.
-5. Put the token in `%APPDATA%\FLStudioAIProducer\config.json`. Never commit this file.
-6. Run `fl-mcp onboard --install-midi` from a terminal where the FL-MCP command is available, then follow its FL Studio MIDI setup instructions.
-7. Start FL Studio and its FL-MCP service; then launch `%APPDATA%\FLStudioAIProducer\Start-Agent.cmd`.
+5. Put the token in `%APPDATA%\FLStudioAIProducer\config.json`. Never commit this file or send the token in chat.
+6. Close FL Studio and run the installed `fl-mcp.exe onboard --install-midi` command (the installer prints its exact path). Follow the prompts. Upstream onboarding installs the FL controller and piano-roll scripts, configures the MIDI connection and starts the local HTTP MCP service.
+7. Start FL Studio. Check the connection with `fl-mcp doctor` and `fl-mcp selftest`.
+8. Launch `%APPDATA%\FLStudioAIProducer\Start-Agent.cmd`.
+
+The upstream quick setup and requirements are documented in the [FL-MCP README](https://github.com/Rtur2003/FL-MCP#setup). FL-MCP currently documents Windows 11 / FL Studio 2025 live verification and supports FL Studio 2024+ with Python 3.10–3.12. The user's exact Windows and FL Studio versions have not yet been checked.
 
 ## Task format
 
-Place a JSON file in `music-agent-queue/tasks/pending/` inside the private `ChatGPT-Archive` repository:
+Place a JSON file in `music-agent-queue/tasks/pending/` inside the private archive.
+
+Read the current project/transport status:
 
 ```json
 {
@@ -32,18 +39,40 @@ Place a JSON file in `music-agent-queue/tasks/pending/` inside the private `Chat
   "task_id": "status-check-001",
   "operation": "mcp_call",
   "tool": "fl_status",
-  "arguments": {}
+  "arguments": {
+    "include": "summary"
+  }
 }
 ```
 
-The agent writes `music-agent-queue/results/<task_id>.json` in the private archive and removes the pending task only after publishing the result.
+List the project's channels:
+
+```json
+{
+  "schema_version": 1,
+  "task_id": "list-channels-001",
+  "operation": "mcp_call",
+  "tool": "fl_list",
+  "arguments": {
+    "kind": "channels",
+    "start": 0,
+    "count": 50
+  }
+}
+```
+
+The agent writes results to `music-agent-queue/results/<task_id>.json` and removes the pending task only after the result has been published.
 
 ## Current safety boundary
 
-Prototype 0.1 is intentionally read-only. It permits only `fl_status`, with empty arguments. Unknown operations, tool names, malformed task IDs and oversized task files are rejected. No shell, PowerShell, Python, file-system or arbitrary MCP tool execution is accepted from GitHub.
+Bridge prototype 0.2 is inspection-only. It permits:
+- `fl_status` — project/transport status, with optional summary, probe and log fields;
+- `fl_list` — read-only listing of channels, mixer tracks, patterns, playlist tracks or plugins.
 
-Write operations will be added only after the read-only round trip is verified on the user's machine. They will use a preview/draft step, explicit confirmation and FL-MCP checkpoints.
+Arguments are validated locally and bounded. Unknown tools, extra arguments, malformed task IDs, oversized task files and non-private queue repositories are rejected. No shell, PowerShell, Python, file-system or arbitrary MCP tool execution is accepted from GitHub.
 
-## Credential handling
+**Editing is not enabled yet.** Before allowing changes, the next version must implement a local approval step, project backup/checkpoint, draft preview, explicit apply, result verification and rollback. This is especially important because some FL-MCP operations use project-file editing or UI automation rather than the FL scripting API.
 
-The GitHub token is stored locally in the user's AppData folder, not in this repository. For a public repository this token is still required to publish results. The source-code repository is public by design. The agent is configured to poll the separate private `ChatGPT-Archive` repository and checks that the queue repository is private before it starts. Use a fine-grained token scoped only to this repository; revoke it if the PC is shared or compromised.
+## Credentials and privacy
+
+The GitHub token is stored locally in the user's AppData folder, not in this repository. Use a fine-grained token scoped only to the private archive with Contents read/write access. Revoke it if the PC is shared or compromised. Do not upload complete projects or audio by default.
