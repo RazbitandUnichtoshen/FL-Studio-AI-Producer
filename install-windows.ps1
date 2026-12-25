@@ -100,5 +100,6 @@ Write-Host "Base installation complete." -ForegroundColor Green
 Write-Host "Next, configure $ConfigPath."
 Write-Host "Close FL Studio, then run: $FlMcp onboard --install-midi"
 Write-Host "Follow the MIDI setup instructions. Onboard starts the local HTTP MCP service."
+Write-Host "Then run: powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\bridge\Install-FLController.ps1`"
 Write-Host "After FL-MCP is connected to FL Studio, start: $Launcher"
 Write-Host "For a reviewed draft_apply task, run: $Approver TASK_ID"
