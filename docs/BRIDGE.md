@@ -196,3 +196,8 @@ No unsupported optional-argument position was found in these call sites. CI run 
 ### MIDI controller coexistence and retry handling
 
 The FL21 controller consumes only its four reserved framing CC numbers (102–105) on the configured request/response channels. Other CC messages on those channels are left unhandled so FL Studio's normal MIDI mappings can receive them. A transient exception while settling a delayed mixer-mute write no longer clears the pending repair queue; the controller retries it on the next idle tick. The embedded JSON parser also rejects unescaped control characters inside strings, matching strict JSON syntax.
+
+
+### Additional API 30 signature checks
+
+The step-sequencer rollback path uses the API 1 signatures still valid in FL Studio 21: `channels.getCurrentStepParam(channel, step, parameter)` and `channels.setStepParameterByIndex(channel, pattern, step, parameter, value)`. It deliberately does not pass the `useGlobalIndex` argument introduced for several channel APIs in API 33. MIDI CC forwarding uses `device.forwardMIDICC(message, mode)`, available since API 7. Mixer peak reads pass the required channel mode (0 = left, 1 = right, 2 = maximum). These signatures are covered by static regression checks where practical.
