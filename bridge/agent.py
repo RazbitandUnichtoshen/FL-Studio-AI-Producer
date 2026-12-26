@@ -318,7 +318,7 @@ def validate_approved_call(tool: Any, args: Any) -> dict[str, Any]:
             "place": {"pattern", "at", "length", "track"},
         }
         for number, op in enumerate(ops, 1):
-            if not isinstance(op, dict) or op.get("op") not in fields:
+            if not isinstance(op, dict) or not isinstance(op.get("op"), str) or op.get("op") not in fields:
                 raise ValueError(f"Playlist operation {number} must be one of: {', '.join(fields)}.")
             if set(op) - (fields[op["op"]] | {"op"}):
                 raise ValueError(f"Playlist operation {number} has unsupported fields.")
@@ -543,6 +543,8 @@ async def run_task(
         result = await call_local_tool(endpoint, "fl_transport", {"action": "apply"})
         tool = "fl_transport"
     elif operation == "approved_call":
+        if set(task) - {"schema_version", "task_id", "operation", "tool", "arguments"}:
+            raise ValueError("approved_call accepts only task_id, schema_version, operation, tool and arguments.")
         tool = task.get("tool")
         arguments = validate_approved_call(tool, task.get("arguments", {}))
         if approval_required:
