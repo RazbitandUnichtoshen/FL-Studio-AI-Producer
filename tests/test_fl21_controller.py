@@ -216,6 +216,27 @@ class FLStudio21ControllerTests(unittest.TestCase):
         decoded = namespace["_json_loads"](encoded)
         self.assertEqual(decoded, original)
 
+    def test_step_rollback_uses_api30_grouped_get_grid_bit_signature(self):
+        tree = ast.parse(self.source)
+        restore = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_put_steps"
+        )
+        calls = [
+            node for node in ast.walk(restore)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_try"
+            and node.args
+            and isinstance(node.args[0], ast.Attribute)
+            and isinstance(node.args[0].value, ast.Name)
+            and node.args[0].value.id == "channels"
+            and node.args[0].attr == "getGridBit"
+        ]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls[0].args), 3,
+                         "FL Studio 21 getGridBit accepts grouped channel index and step only")
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
