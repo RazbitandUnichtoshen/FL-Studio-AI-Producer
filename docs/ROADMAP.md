@@ -7,10 +7,11 @@
 - [x] Verify upstream package name, extras, Python requirements, MCP endpoint and onboarding command from its README and project metadata.
 - [x] Confirm bridge MCP SDK pin matches upstream `mcp>=2.3,<3`.
 - [x] Verify two additional candidate projects use MIT and record unique feature candidates.
-- [x] Decide to reuse FL-MCP's existing desktop/native UI instead of duplicating it.
+- [x] Keep FL-MCP's native UI for DAW controls and add a separate Kitan AI Studio shell for agent lifecycle, connection status, queue summary and logs.
 - [ ] Confirm Windows version and FL Studio edition/version when the user is at the PC.
 
 ## Phase 1 — Local connection
+- [x] Add a Windows WPF control shell branded Kitan AI Studio with agent start/stop, MCP status, GitHub queue summary, latest result filename and local logs. Initial PC-side validation is still pending.
 - [x] Prepare a Windows bootstrap using uv-managed Python 3.12 (no system Python).
 - [x] Add FL-MCP installation and onboarding instructions.
 - [x] Add a local GitHub queue poller and result publisher.
