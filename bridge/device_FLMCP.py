@@ -2413,9 +2413,9 @@ def _op_param(r):
     elif act == "preset":
         out.update(_op_preset(i, slot, glob, r))
     elif act == "enum":
-        _save_undo("FL MCP: param enum")
         p = _find_param(i, slot, glob, r.get("p"))
         steps = _idx(r.get("n") or 25, 2, 65, "steps")
+        _save_undo("FL MCP: param enum")
         start_v = plugins.getParamValue(p, i, slot, glob)
         seen_txt = {}
         options = []
