@@ -1704,9 +1704,14 @@ def _op_tr(r):
     elif a == "tempo":
         bpm = _num(v, 10, 522, "tempo")
         fn = getattr(mixer, "setCurrentTempo", None)
-        if fn is not None and _try(fn, float(bpm)) is not None:
-            pass
-        else:
+        used_setter = False
+        if callable(fn):
+            try:
+                fn(float(bpm))
+                used_setter = True
+            except Exception:
+                pass
+        if not used_setter:
             general.processRECEvent(
                 midi.REC_Tempo, int(round(bpm * 1000)), midi.REC_Control | midi.REC_UpdateControl
             )
