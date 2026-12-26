@@ -220,5 +220,21 @@ class QueueRetrySafetyTests(unittest.TestCase):
                     publish.assert_not_called()
         self.assertEqual(request.call_count, 2)
 
+class AgentSingletonTests(unittest.TestCase):
+    def test_only_one_local_agent_can_hold_the_queue_lock(self):
+        from unittest.mock import patch
+        from bridge.agent import acquire_agent_lock
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch("bridge.agent.APP_DIR", Path(temp_dir)):
+                first = acquire_agent_lock()
+                try:
+                    with self.assertRaisesRegex(SystemExit, "already running"):
+                        acquire_agent_lock()
+                finally:
+                    first.close()
+                second = acquire_agent_lock()
+                second.close()
+
 if __name__ == "__main__":
     unittest.main()
