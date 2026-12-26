@@ -23,7 +23,7 @@ if (-not $Python -or -not (Test-Path $Python)) { throw "Managed Python 3.12 was 
 Write-Host "Downloading the updated agent..."
 Invoke-WebRequest -Uri $AgentUrl -OutFile $TempPath -UseBasicParsing
 $source = Get-Content $TempPath -Raw -Encoding UTF8
-if ($source -notmatch 'def validate_approved_call' -or $source -notmatch 'def validate_project_template' -or $source -notmatch 'elif operation == "approved_call"') {
+if ($source -notmatch 'def validate_approved_call' -or $source -notmatch 'def validate_project_template' -or $source -notmatch 'elif operation == "approved_call"' -or $source -notmatch '"draft_end": \{"action": "draft", "value": 0\}') {
     Remove-Item $TempPath -Force -ErrorAction SilentlyContinue
     throw "The downloaded agent.py is missing required functions. The installed version was not changed."
 }
