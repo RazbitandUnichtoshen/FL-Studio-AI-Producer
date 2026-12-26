@@ -417,6 +417,7 @@ _BOX_MIN, _BOX_MAX = 96, 4000000  # shorter answers are quicker as CCs than as a
 
 _rx = {"fid": -1, "buf": bytearray(), "sa": -1}
 _last = {"request": None, "body": b"", "full": b""}
+_pending_notes = []  # [global channel, note, release time]
 _box = {"dir": None, "tried": False, "why": ""}
 _diag = {"n": 0, "failed": 0, "errors": []}  # the last few failures, for fl_status(log=true)
 
@@ -427,6 +428,7 @@ _diag = {"n": 0, "failed": 0, "errors": []}  # the last few failures, for fl_sta
 def OnInit():
     _rx["fid"] = -1
     _last["request"] = None
+    _pending_notes[:] = []
     _box["tried"] = False
     _try(_feed_settle)
     print(
@@ -446,11 +448,20 @@ def OnMidiMsg(event):
 
 
 def OnIdle():
+    if _pending_notes:
+        try:
+            _notes_settle()
+        except Exception:
+            pass  # keep failed note-offs queued and retry on the next idle tick
     if _mutes:
         try:
             _mutes_settle()
         except Exception:
             _mutes.clear()
+
+
+def OnDeInit():
+    _notes_off()
 
 
 def OnRefresh(flags):
@@ -848,6 +859,7 @@ def _project_loaded():
     _last["request"] = None
     _last["body"] = b""
     _last["full"] = b""
+    _pending_notes[:] = []
     _mutes.clear()  # a mute still waiting belongs to the project that was closed
     _feed["e"] += 1
     _feed["at"] = {"project": _feed["e"]}
@@ -2667,10 +2679,42 @@ def _op_markers(r):
     return {"n": len(prepared)}
 
 
+def _notes_settle():
+    now = _clock()
+    keep = []
+    for index, note, due in _pending_notes:
+        if now >= due:
+            channels.midiNoteOn(index, note, 0)
+        else:
+            keep.append((index, note, due))
+    _pending_notes[:] = keep
+
+
+def _notes_off():
+    for index, note, due in list(_pending_notes):
+        try:
+            channels.midiNoteOn(index, note, 0)
+        except Exception:
+            pass
+    _pending_notes[:] = []
+
+
 def _op_note(r):
+    if _clock is None:
+        raise ValueError("timed note preview requires the FL script clock")
     c = _idx(r["c"], 0, channels.channelCount() - 1, "channel")
-    channels.midiNoteOn(channels.getChannelIndex(c), _idx(r["n"], 0, 127, "note"), _idx(r.get("v", 100), 0, 127, "velocity"))
-    return {"c": c}
+    index = channels.getChannelIndex(c)
+    note = _idx(r["n"], 0, 127, "note")
+    velocity = _idx(r.get("v", 100), 0, 127, "velocity")
+    if velocity == 0:
+        channels.midiNoteOn(index, note, 0)
+        _pending_notes[:] = [x for x in _pending_notes if x[:2] != (index, note)]
+        return {"c": c, "note": note, "off": True}
+    duration_ms = _num(r.get("d", 120), 10, 5000, "duration_ms")
+    _pending_notes[:] = [x for x in _pending_notes if x[:2] != (index, note)]
+    _pending_notes.append((index, note, _clock() + duration_ms / 1000.0))
+    channels.midiNoteOn(index, note, velocity)
+    return {"c": c, "note": note, "duration_ms": duration_ms, "scheduled_off": True}
 
 
 def _op_grid(r):
