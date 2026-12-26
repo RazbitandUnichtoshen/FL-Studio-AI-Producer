@@ -2986,7 +2986,7 @@ def _op_summary(r):
         "form": _try(ui.getFocusedFormCaption),
         "plugin": _try(ui.getFocusedPluginName),
     }
-    for kind in ("channels", "mixer", "patterns", "plugins"):
+    for kind in ("channels", "mixer", "patterns", "playlist", "plugins"):
         if not want_all and kind not in tokens:
             continue
         cols, lo, hi, make = _LISTS[kind](bool(r.get("a")))
