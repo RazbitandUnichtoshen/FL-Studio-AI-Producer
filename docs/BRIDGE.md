@@ -27,6 +27,17 @@ The bridge agent runs in its own uv-managed environment with the MCP client SDK.
 
 The upstream quick setup and requirements are documented in the [FL-MCP README](https://github.com/Rtur2003/FL-MCP#setup). The separate **Kitan AI Studio** Windows shell manages the local agent, shows connection/queue status and local logs, and launches the upstream FL-MCP interface with `fl-mcp app --native`. It does not duplicate FL-MCP's DAW-specific controls. Important distinction: the upstream installer can copy a controller script into older FL folders, but the current upstream README states FL Studio 2024+ / scripting API 33+ and documents live verification on FL Studio 2025. This does **not** establish compatibility with FL Studio 21.2.2 / API 30. Our bundled controller is an FL 21 compatibility fork: it removes the unavailable `json`/`os` imports, uses an embedded JSON codec and disables file transport so the bridge stays on MIDI. It also avoids API-v33 `useGlobalIndex` arguments in channel calls. The MCP server's broader API surface is still not verified on API 30. Until live checks confirm otherwise, use only `fl_status` and `fl_list`; treat edits and `selftest` as unverified.
 
+## Updating the local agent
+
+The bridge code runs from `%APPDATA%\\FLStudioAIProducer\\agent.py`; a GitHub commit alone does not update the installed copy. To install a reviewed bridge update without reinstalling FL-MCP or changing the GitHub token:
+
+1. Stop the agent in Kitan AI Studio.
+2. Download the current repository ZIP and extract it.
+3. Run `update-agent.ps1` from the extracted repository folder.
+4. Start the agent again in Kitan AI Studio.
+
+The updater downloads only `bridge/agent.py`, checks that the expected approved-call functions are present, compiles it with the managed Python 3.12 interpreter, and makes a timestamped backup before replacing the installed file. It does not touch `config.json`, the FL-MCP package, the MIDI controller or the open FL project.
+
 ## Task format
 
 Place a JSON file in `music-agent-queue/tasks/pending/` inside the private archive.
