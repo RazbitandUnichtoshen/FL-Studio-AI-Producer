@@ -1,7 +1,7 @@
-"""Allow-listed Windows actions for the local bridge.
+"""Windows diagnostics and locally opt-in remote PowerShell execution.
 
-No command strings or scripts are accepted from GitHub. Each action maps to a
-fixed implementation and returns bounded, redacted diagnostic output.
+Remote scripts are accepted only when the agent configuration explicitly enables
+this capability. Execution is non-elevated, time/output bounded and audited.
 """
 from __future__ import annotations
 
@@ -112,7 +112,12 @@ def run_powershell_script(script: Any, timeout_seconds: Any = 45, github_token: 
     if not 1 <= timeout_seconds <= MAX_SCRIPT_TIMEOUT:
         raise ValueError(f"timeout_seconds must be between 1 and {MAX_SCRIPT_TIMEOUT}.")
 
-    encoded_command = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+    wrapped_script = (
+        "$ErrorActionPreference = 'Stop'\n"
+        "$ProgressPreference = 'SilentlyContinue'\n"
+        "try { & {\n" + script + "\n} } catch { $_ | Out-String | Write-Output; exit 1 }\n"
+    )
+    encoded_command = base64.b64encode(wrapped_script.encode("utf-16le")).decode("ascii")
     executable = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
                               "WindowsPowerShell", "v1.0", "powershell.exe")
     if not os.path.isfile(executable):
