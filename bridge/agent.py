@@ -244,6 +244,20 @@ def consume_local_approval(task_id: str, task_hash: str) -> None:
     approval_path(task_id).unlink(missing_ok=True)
 
 
+def validate_project_template(value: Any) -> str:
+    """Accept only an explicit absolute .flp path; never a relative path or a search expression."""
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or len(value) > 2048
+        or "\\x00" in value
+        or not (Path(value).is_absolute() or ntpath.isabs(value))
+        or Path(value).suffix.lower() != ".flp"
+    ):
+        raise ValueError("template must be an absolute path to an existing .flp project.")
+    return value
+
+
 def validate_readonly_call(tool: Any, args: Any) -> dict[str, Any]:
     if tool not in ALLOWED_TOOLS:
         raise ValueError(f"Tool is not allow-listed: {tool!r}.")
@@ -281,8 +295,10 @@ def validate_readonly_call(tool: Any, args: Any) -> dict[str, Any]:
 
     if tool == "fl_produce":
         # Listing Playlist clips is read-only only when no edit plan is supplied.
-        if set(args) != {"action"} or args.get("action") != "edit":
-            raise ValueError("Read-only fl_produce calls may only use action=edit without a plan.")
+        if set(args) - {"action", "template"} or args.get("action") != "edit":
+            raise ValueError("Read-only fl_produce calls may only use action=edit, optionally with an explicit template path.")
+        if "template" in args:
+            args["template"] = validate_project_template(args["template"])
         return args
 
     raise ValueError("Unsupported read-only tool.")
@@ -296,8 +312,10 @@ def validate_approved_call(tool: Any, args: Any) -> dict[str, Any]:
         raise ValueError("arguments must be a JSON object.")
 
     if tool == "fl_produce":
-        if set(args) != {"action", "plan"} or args.get("action") != "edit":
-            raise ValueError("Approved fl_produce calls may only edit Playlist clips with action=edit and a JSON plan.")
+        if set(args) - {"action", "plan", "template"} or not {"action", "plan"} <= set(args) or args.get("action") != "edit":
+            raise ValueError("Approved fl_produce calls may only edit Playlist clips with action=edit, a JSON plan and optional explicit template path.")
+        if "template" in args:
+            args["template"] = validate_project_template(args["template"])
         raw = args.get("plan")
         if not isinstance(raw, str) or len(raw) > 16_000 or raw.lstrip()[:1] not in ("[", "{"):
             raise ValueError("Playlist edit plan must be an inline JSON list of clip operations.")
