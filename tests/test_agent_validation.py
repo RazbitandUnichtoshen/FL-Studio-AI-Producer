@@ -472,7 +472,7 @@ class ApprovedAudioAndPlaylistTests(unittest.IsolatedAsyncioTestCase):
             validate_readonly_call("fl_produce", {"action": "edit", "plan": "[]"})
 
     def test_playlist_listing_accepts_only_explicit_absolute_flp_template(self):
-        path = r"D:\\OneDrive\\Desktop\\fl bot\\fllll\\Project_1\\Project_1.flp"
+        path = r"D:\OneDrive\Desktop\fl bot\fllll\Project_1\Project_1.flp"
         self.assertEqual(
             validate_readonly_call("fl_produce", {"action": "edit", "template": path})["template"],
             path,
@@ -482,7 +482,7 @@ class ApprovedAudioAndPlaylistTests(unittest.IsolatedAsyncioTestCase):
                 validate_readonly_call("fl_produce", {"action": "edit", "template": invalid})
 
     def test_approved_playlist_edit_accepts_explicit_project_path(self):
-        path = r"D:\\OneDrive\\Desktop\\fl bot\\fllll\\Project_1\\Project_1.flp"
+        path = r"D:\OneDrive\Desktop\fl bot\fllll\Project_1\Project_1.flp"
         args = {
             "action": "edit",
             "template": path,
