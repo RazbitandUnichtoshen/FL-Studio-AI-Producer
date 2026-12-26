@@ -1712,12 +1712,8 @@ def _op_tr(r):
         fn = getattr(mixer, "setCurrentTempo", None)
         used_setter = False
         if callable(fn):
-            try:
-                fn(float(bpm))
-                used_setter = True
-            except Exception:
-                pass
-        if not used_setter:
+            fn(float(bpm))
+        else:
             general.processRECEvent(
                 midi.REC_Tempo, int(round(bpm * 1000)), midi.REC_Control | midi.REC_UpdateControl
             )
@@ -2058,13 +2054,13 @@ def _slot_mix_get(i, slot):
             return float(v)
     eid = _plug_eid(i, slot, _REC_PLUG_MIX)
     if eid is None:
-        return 1.0
+        return None
     v = _try(device.getLinkedValue, eid)
     if v is not None and 0.0 <= v <= 1.0:
         return float(v)
     raw = _try(general.processRECEvent, eid, 0, midi.REC_GetValue)
     if raw is None or raw < 0:
-        return 1.0
+        return None
     if raw > 12800:
         return max(0.0, min(1.0, raw / float(midi.FromMIDI_Max)))
     return max(0.0, min(1.0, raw / 12800.0))
@@ -2073,11 +2069,8 @@ def _slot_mix_get(i, slot):
 def _slot_mix_set(i, slot, val):
     fn = getattr(mixer, "setPluginMixLevel", None)
     if callable(fn):
-        try:
-            fn(i, slot, float(val), midi.PIM_None)
-            return
-        except Exception:
-            pass
+        fn(i, slot, float(val), midi.PIM_None)
+        return
     eid = _plug_eid(i, slot, _REC_PLUG_MIX)
     if eid is None:
         raise ValueError("cannot address mixer slot mix")
@@ -2091,12 +2084,12 @@ def _slot_mix_set(i, slot, val):
 def _slot_mute_get(i, slot):
     eid = _plug_eid(i, slot, _REC_PLUG_MUTE)
     if eid is None:
-        return False
+        return None
     v = _try(device.getLinkedValue, eid)
     if v is not None and 0.0 <= v <= 1.0:
         return v < 0.5
     raw = _try(general.processRECEvent, eid, 0, midi.REC_GetValue)
-    return False if raw is None or raw < 0 else not bool(raw)
+    return None if raw is None or raw < 0 else not bool(raw)
 
 
 def _slot_mute_set(i, slot, muted):
@@ -2256,12 +2249,14 @@ def _track_slots_io(trk):
     rows = []
     for s in range(_slot_max()):
         if plugins.isValid(trk, s, False):
+            muted = _slot_mute_get(trk, s)
+            mix = _slot_mix_get(trk, s)
             rows.append(
                 [
                     s,
                     plugins.getPluginName(trk, s, True, False),
-                    int(_slot_mute_get(trk, s)),
-                    _r(_slot_mix_get(trk, s)),
+                    None if muted is None else int(muted),
+                    None if mix is None else _r(mix),
                 ]
             )
     return rows
@@ -2328,7 +2323,7 @@ def _plug_io(i, slot, glob):
                 "track_name": mixer.getTrackName(i),
                 "slot": slot,
                 "muted": _slot_mute_get(i, slot),
-                "mix": _r(_slot_mix_get(i, slot)),
+                "mix": None if _slot_mix_get(i, slot) is None else _r(_slot_mix_get(i, slot)),
                 "track_slots_enabled": _try(mixer.isTrackSlotsEnabled, i),
                 "automation_enabled": _try(mixer.isTrackAutomationEnabled, i, slot),
                 "in_channels": in_chans,
