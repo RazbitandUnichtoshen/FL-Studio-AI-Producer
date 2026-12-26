@@ -517,6 +517,19 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn('_idx(r.get("st") or 0, 0, count, "start")', param)
         self.assertNotIn('int(r.get("st") or 0)', param)
 
+    def test_batch_preflights_all_operation_shapes_before_first_write(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_batch"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn("if not isinstance(steps, (list, tuple)):", source)
+        self.assertIn("if not isinstance(sub, dict):", source)
+        self.assertIn('if op in ("batch", "ping"):', source)
+        self.assertIn("if op not in _OPS:", source)
+        self.assertLess(source.index("if op not in _OPS:"), source.index("_in_batch[0] = True"))
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
