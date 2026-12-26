@@ -201,6 +201,40 @@ class DraftExecutionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "completed")
         self.assertEqual(invoke.await_count, 2)
         self.assertEqual(invoke.await_args_list[1].args[1], "fl_notes")
+class AudioExportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_audio_export_uses_fixed_split_mixer_wav_arguments(self):
+        from unittest.mock import AsyncMock, patch
+        from bridge.agent import run_task
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch("bridge.agent.APP_DIR", Path(temp_dir)):
+                with patch("bridge.agent.call_local_tool", new=AsyncMock(return_value={
+                    "isError": False, "content": [{"type": "text", "text": "render complete"}],
+                })) as call:
+                    result = await run_task({
+                        "task_id": "audio-job-01",
+                        "schema_version": 1,
+                        "operation": "audio_export",
+                    }, "http://127.0.0.1:8765/mcp")
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(call.await_args.args[1], "fl_audio")
+        self.assertEqual(call.await_args.args[2]["action"], "render")
+        self.assertEqual(call.await_args.args[2]["fmt"], "wav")
+        self.assertIs(call.await_args.args[2]["split_mixer"], True)
+        self.assertTrue(call.await_args.args[2]["out_dir"].endswith("audio_exports/audio-job-01"))
+
+    async def test_audio_export_rejects_user_supplied_paths_or_options(self):
+        from bridge.agent import run_task
+
+        with self.assertRaisesRegex(ValueError, "audio_export accepts only"):
+            await run_task({
+                "task_id": "audio-job-02",
+                "schema_version": 1,
+                "operation": "audio_export",
+                "out_dir": "C:\\",
+            }, "http://127.0.0.1:8765/mcp")
+
+
 class PublishedResultIdempotencyTests(unittest.TestCase):
     def test_matching_task_hash_prevents_replaying_published_task(self):
         from unittest.mock import patch
