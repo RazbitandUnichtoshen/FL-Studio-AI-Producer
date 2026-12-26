@@ -350,6 +350,31 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn("_try(plugins.setParamValue, start, p, i, slot, midi.PIM_None, glob)", source)
         self.assertLess(source.rindex("except Exception:"), source.rindex("return abs(v_best - want)"))
 
+    def test_plugin_parameter_unit_aliases_normalize_to_same_dimension(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_target"
+        )
+        units = {
+            "khz": ("hz", 1000.0),
+            "hz": ("hz", 1.0),
+            "sec": ("ms", 1000.0),
+            "s": ("ms", 1000.0),
+            "ms": ("ms", 1.0),
+            "semitones": ("st", 1.0),
+            "st": ("st", 1.0),
+        }
+        namespace = {"_UNITS": units}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "target_units.py", "exec"), namespace)
+        target = namespace["_target"]
+        self.assertEqual(target(2, "khz"), (2000.0, "hz"))
+        self.assertEqual(target("2 kHz", "khz"), (2000.0, "hz"))
+        self.assertEqual(target(2, "sec"), (2000.0, "ms"))
+        self.assertEqual(target(2, "semitones"), (2.0, "st"))
+        with self.assertRaisesRegex(ValueError, "not"):
+            target("2 ms", "khz")
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
