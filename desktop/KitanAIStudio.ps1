@@ -11,7 +11,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Kitan AI Studio" Height="680" Width="1000" MinHeight="580" MinWidth="820" WindowStartupLocation="CenterScreen" Background="#101117" Foreground="#E8EAF2" FontFamily="Segoe UI">
 <Grid Margin="22"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<DockPanel Grid.Row="0" Margin="0,0,0,18"><StackPanel><TextBlock Text="KITAN AI STUDIO" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="FL Studio control center" Foreground="#8E93A8" Margin="1,4,0,0"/></StackPanel><Border DockPanel.Dock="Right" Background="#202231" CornerRadius="9" Padding="12,8" VerticalAlignment="Center"><TextBlock Text="LOCAL BRIDGE  •  FL STUDIO 21" FontSize="11" Foreground="#B6B9C9"/></Border></DockPanel>
+<DockPanel Grid.Row="0" Margin="0,0,0,18"><StackPanel><TextBlock Text="KITAN AI STUDIO" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="FL Studio control center" Foreground="#8E93A8" Margin="1,4,0,0"/></StackPanel><Border DockPanel.Dock="Right" Background="#202231" CornerRadius="9" Padding="12,8" VerticalAlignment="Center"><StackPanel><TextBlock Text="LOCAL BRIDGE  •  FL STUDIO 21" FontSize="11" Foreground="#B6B9C9"/><CheckBox x:Name="RemotePowerShell" Content="Разрешить удалённый PowerShell" ToolTip="Даёт ChatGPT возможность запускать скрипты от имени текущего пользователя Windows. Включайте только для доверенной приватной очереди." FontSize="11" Foreground="#E8EAF2" Margin="0,7,0,0"/></StackPanel></Border></DockPanel>
 <Grid Grid.Row="1" Margin="0,0,0,16"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
 <Border Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="0,0,7,0"><StackPanel><TextBlock Text="LOCAL AGENT" FontSize="11" Foreground="#8E93A8"/><TextBlock x:Name="AgentStatus" Text="Проверка..." FontSize="20" FontWeight="SemiBold" Margin="0,7,0,0"/><TextBlock x:Name="QueueStatus" Text="Очередь: проверка..." Foreground="#B8BBCB" FontSize="12" Margin="0,7,0,0"/><TextBlock x:Name="ResultStatus" Text="Файл результата: —" Foreground="#8E93A8" FontSize="11" Margin="0,3,0,0"/></StackPanel></Border>
 <Border Grid.Column="1" Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="7,0,0,0"><StackPanel><TextBlock Text="FL STUDIO / MCP" FontSize="11" Foreground="#8E93A8"/><TextBlock x:Name="McpStatus" Text="Проверка..." FontSize="20" FontWeight="SemiBold" Margin="0,7,0,0"/><TextBlock x:Name="Endpoint" Foreground="#8E93A8" FontSize="11" Margin="0,3,0,0"/></StackPanel></Border></Grid>
@@ -31,7 +31,33 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 '@
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in @("AgentStatus","QueueStatus","ResultStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","OpenResult","Clear","Log","Footer","PcCheck","FlCheck","GetLogs","PyCheck")) { $ui[$n] = $Window.FindName($n) }
+foreach ($n in @("AgentStatus","QueueStatus","ResultStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","OpenResult","Clear","Log","Footer","PcCheck","FlCheck","GetLogs","PyCheck","RemotePowerShell")) { $ui[$n] = $Window.FindName($n) }
+
+$initialConfig = Get-Content $Config -Raw | ConvertFrom-Json
+$ui.RemotePowerShell.IsChecked = [bool]$initialConfig.allow_remote_powershell
+$ui.RemotePowerShell.Add_Click({
+    $enable = [bool]$ui.RemotePowerShell.IsChecked
+    if ($enable) {
+        $answer = [System.Windows.MessageBox]::Show(
+            "Разрешить ChatGPT запускать PowerShell-скрипты на этом компьютере от имени текущего пользователя? Скрипты смогут читать и изменять доступные этому пользователю файлы. Администраторские права автоматически не выдаются.",
+            "Kitan AI Studio — удалённое управление", "YesNo", "Warning"
+        )
+        if ($answer -ne "Yes") { $ui.RemotePowerShell.IsChecked = $false; return }
+    }
+    try {
+        $cfg = Get-Content $Config -Raw | ConvertFrom-Json
+        $cfg | Add-Member -NotePropertyName allow_remote_powershell -NotePropertyValue $enable -Force
+        [System.IO.File]::WriteAllText(
+            $Config, ($cfg | ConvertTo-Json -Depth 20),
+            [System.Text.UTF8Encoding]::new($false)
+        )
+        $ui.Footer.Text = if ($enable) { "Удалённый PowerShell включён" } else { "Удалённый PowerShell выключен" }
+        $ui.Log.AppendText([Environment]::NewLine + "[$(Get-Date -Format HH:mm:ss)] Remote PowerShell: $enable")
+    } catch {
+        $ui.RemotePowerShell.IsChecked = -not $enable
+        [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null
+    }
+})
 
 function Get-Agent {
     if (-not (Test-Path $PidFile)) { return $null }
