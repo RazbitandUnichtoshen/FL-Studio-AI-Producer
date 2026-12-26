@@ -38,7 +38,7 @@ def acquire_agent_lock():
     handle = (APP_DIR / "agent.lock").open("a+b")
     handle.seek(0, os.SEEK_END)
     if handle.tell() == 0:
-        handle.write(b"\\0")
+        handle.write(b"x")
         handle.flush()
     handle.seek(0)
     try:
