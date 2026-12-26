@@ -549,3 +549,23 @@ class ApprovedAudioAndPlaylistTests(unittest.IsolatedAsyncioTestCase):
         approval.assert_called_once_with("approved-playlist-edit", "hash")
         self.assertEqual(result["status"], "completed")
         self.assertEqual(call.await_args.args[1], "fl_produce")
+
+
+class DraftEndTests(unittest.IsolatedAsyncioTestCase):
+    async def test_draft_end_sends_only_fixed_disable_command(self):
+        from unittest.mock import AsyncMock, patch
+        from bridge.agent import run_task
+
+        success = {"isError": False, "content": [{"type": "text", "text": "draft disabled"}]}
+        with patch("bridge.agent.call_local_tool", new=AsyncMock(return_value=success)) as call:
+            result = await run_task({
+                "task_id": "draft-end-01",
+                "schema_version": 1,
+                "operation": "draft_end",
+            }, "http://127.0.0.1:8765/mcp")
+        self.assertEqual(result["status"], "completed")
+        call.assert_awaited_once_with(
+            "http://127.0.0.1:8765/mcp",
+            "fl_transport",
+            {"action": "draft", "value": 0},
+        )
