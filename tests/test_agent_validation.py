@@ -219,17 +219,17 @@ class AudioExportTests(unittest.IsolatedAsyncioTestCase):
                         "schema_version": 1,
                         "operation": "audio_export",
                     }, "http://127.0.0.1:8765/mcp")
-        self.assertEqual(result["status"], "completed")
-        self.assertEqual(call.await_args.args[1], "fl_audio")
-        self.assertEqual(call.await_args.args[2]["action"], "render")
-        self.assertEqual(call.await_args.args[2]["fmt"], "wav")
-        self.assertIs(call.await_args.args[2]["split_mixer"], True)
-        self.assertEqual(Path(call.await_args.args[2]["out_dir"]).parts[-2:], ("audio_exports", "audio-job-01"))
-        archive = Path(temp_dir) / "audio_exports" / "audio-job-01.zip"
-        self.assertTrue(archive.is_file())
-        import zipfile
-        with zipfile.ZipFile(archive) as bundle:
-            self.assertEqual(bundle.namelist(), ["Insert 1.wav"])
+                self.assertEqual(result["status"], "completed")
+                self.assertEqual(call.await_args.args[1], "fl_audio")
+                self.assertEqual(call.await_args.args[2]["action"], "render")
+                self.assertEqual(call.await_args.args[2]["fmt"], "wav")
+                self.assertIs(call.await_args.args[2]["split_mixer"], True)
+                self.assertEqual(Path(call.await_args.args[2]["out_dir"]).parts[-2:], ("audio_exports", "audio-job-01"))
+                archive = Path(temp_dir) / "audio_exports" / "audio-job-01.zip"
+                self.assertTrue(archive.is_file())
+                import zipfile
+                with zipfile.ZipFile(archive) as bundle:
+                    self.assertEqual(bundle.namelist(), ["Insert 1.wav"])
 
     async def test_audio_export_folder_ui_button_is_allowlisted(self):
         from unittest.mock import patch
