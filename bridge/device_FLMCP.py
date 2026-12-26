@@ -1747,9 +1747,11 @@ def _op_steps(r):
     vel, pit = r.get("vel"), r.get("pit")
     vel = None if vel is None else _idx(vel, 0, 127, "velocity")
     pit = None if pit is None else _idx(pit, 0, 127, "pitch")
-    p = int(r.get("p") or 0)
-    if p > 0 and p != patterns.patternNumber():
-        patterns.jumpToPattern(p)
+    p = r.get("p")
+    if p is not None:
+        p = _idx(p, 1, patterns.patternMax(), "pattern")
+        if p != patterns.patternNumber():
+            patterns.jumpToPattern(p)
     pat = patterns.patternNumber()
     lit = [s for s in range(512) if channels.getGridBit(c, s)] if r.get("clear") else []
     if touched or r.get("clear"):  # a read leaves FL's undo history alone
@@ -2457,11 +2459,13 @@ def _op_param(r):
 
 
 def _op_roll(r):
-    c, p = int(r.get("c", -1)), int(r.get("p") or 0)
-    if p > 0:
+    c = _idx(r.get("c", -1), -1, channels.channelCount() - 1, "channel")
+    p = r.get("p")
+    if p is not None:
+        p = _idx(p, 1, patterns.patternMax(), "pattern")
         patterns.jumpToPattern(p)
     if c >= 0:
-        target = _idx(c, 0, channels.channelCount() - 1, "channel")
+        target = c
         prev = _try(channels.selectedChannel, False, 0)
         channels.selectOneChannel(target)
         # FL does not retarget an already-open Piano Roll on selectOneChannel; reopen it cleanly.
