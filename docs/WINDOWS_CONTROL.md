@@ -26,6 +26,37 @@ Allowed actions:
 Results use the existing private GitHub task queue and result publication
 mechanism. The agent acknowledges a task only after publishing its result.
 
+## Assistant-operated desktop buttons
+
+ChatGPT can request a small set of named desktop actions through the same private
+queue using an `ui_action` task. This is the programmatic equivalent of pressing
+the corresponding safe button; it does not use coordinate-based mouse automation.
+
+Example:
+
+```json
+{
+  "schema_version": 1,
+  "task_id": "ui-open-studio-001",
+  "operation": "ui_action",
+  "button": "open_flmcp_studio"
+}
+```
+
+Allow-listed button IDs:
+
+- `check_windows` — same fixed Windows diagnostic as **Проверить Windows**.
+- `check_flstudio` — same FL Studio process check as **Проверить FL Studio**.
+- `get_agent_logs` — same bounded log retrieval as **Получить логи агента**.
+- `python_version` — same Python version check as **Версия Python**.
+- `open_app_folder` — opens the app's own folder in Explorer.
+- `open_flmcp_studio` — launches FL-MCP Studio using the installed runtime path.
+
+The agent rejects unknown button IDs and extra task fields. These actions do not
+enable arbitrary shell/PowerShell execution and cannot approve MIDI drafts,
+delete files, overwrite projects, or stop the agent itself. Project-changing
+operations continue to require their separate local confirmation.
+
 ## Security boundaries
 
 - Remote PowerShell is disabled by default; the user must explicitly enable it in the desktop app.
