@@ -2700,14 +2700,22 @@ def _op_grid(r):
 def _op_batch(r):
     """Run many ops in one request; one undo step covers them all."""
     steps = r["s"]
+    if not isinstance(steps, (list, tuple)):
+        raise ValueError("batch steps must be a list")
     if len(steps) > 300:
         raise ValueError("at most 300 steps per batch")
+    for n, sub in enumerate(steps):
+        if not isinstance(sub, dict):
+            raise ValueError("step %d must be an operation object" % n)
+        op = sub.get("o")
+        if op in ("batch", "ping"):
+            raise ValueError("step %d: %s cannot run inside a batch" % (n, op))
+        if op not in _OPS:
+            raise ValueError("step %d: unknown operation %s" % (n, op))
     bad = 0
     _in_batch[0] = True
     try:
         for n, sub in enumerate(steps):
-            if sub.get("o") in ("batch", "ping"):
-                raise ValueError("step %d: %s cannot run inside a batch" % (n, sub.get("o")))
             try:
                 res = _run(sub)
             except Exception as exc:
