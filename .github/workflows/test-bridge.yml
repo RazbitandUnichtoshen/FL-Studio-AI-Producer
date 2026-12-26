@@ -5,6 +5,7 @@ on:
     paths:
       - 'bridge/**'
       - 'tests/**'
+      - 'install-windows.ps1'
       - '.github/workflows/test-bridge.yml'
   workflow_dispatch:
 permissions:
@@ -17,6 +18,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Validate PowerShell installer scripts
+        shell: pwsh
+        run: |
+          $files = @("install-windows.ps1", "bridge/Install-FLController.ps1")
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell parse failed: $file"
+            }
+          }
       - name: Run bridge unit tests
         shell: pwsh
         run: python -m unittest discover -s tests -v
