@@ -97,7 +97,7 @@ $GuiScript = Join-Path $AppDir "KitanAIStudio.ps1"
 $DesktopPath = [Environment]::GetFolderPath("Desktop")
 $Shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $DesktopPath "Kitan AI Studio.lnk"))
 $Shortcut.TargetPath = $PowerShellExe
-$Shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -STA -File "' + $GuiScript + '"'
+$Shortcut.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -STA -File "' + $GuiScript + '"'
 $Shortcut.WorkingDirectory = $AppDir
 $Shortcut.Description = "Kitan AI Studio - FL Studio control center"
 $Shortcut.Save()
