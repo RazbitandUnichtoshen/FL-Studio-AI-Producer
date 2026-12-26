@@ -2019,25 +2019,29 @@ def _solve_param(i, slot, glob, p, want, unit, one_to=False):
         want = 1.0 / want
     best = min(samples, key=lambda sv: abs(sv[1] - want))
     x_best, v_best = best
-    for (x1, v1), (x2, v2) in zip(samples, samples[1:]):
-        if (v1 - want) * (v2 - want) <= 0 and v1 != v2:
-            a, b, rising = x1, x2, v2 > v1
-            for _ in range(20):
-                mid = (a + b) / 2
-                got = put(mid)
-                if got is None:
-                    break
-                got = (real(got[0], got[2]), got[1])
-                if abs(got[0] - want) < abs(v_best - want):
-                    x_best, v_best = mid, got[0]
-                if abs(got[0] - want) <= tol / 8:  # as close as the plugin can show
-                    break
-                if (got[0] < want) == rising:
-                    a = mid
-                else:
-                    b = mid
-            break
-    plugins.setParamValue(x_best, p, i, slot, midi.PIM_None, glob)
+    try:
+        for (x1, v1), (x2, v2) in zip(samples, samples[1:]):
+            if (v1 - want) * (v2 - want) <= 0 and v1 != v2:
+                a, b, rising = x1, x2, v2 > v1
+                for _ in range(20):
+                    mid = (a + b) / 2
+                    got = put(mid)
+                    if got is None:
+                        break
+                    got = (real(got[0], got[2]), got[1])
+                    if abs(got[0] - want) < abs(v_best - want):
+                        x_best, v_best = mid, got[0]
+                    if abs(got[0] - want) <= tol / 8:  # as close as the plugin can show
+                        break
+                    if (got[0] < want) == rising:
+                        a = mid
+                    else:
+                        b = mid
+                break
+        plugins.setParamValue(x_best, p, i, slot, midi.PIM_None, glob)
+    except Exception:
+        _try(plugins.setParamValue, start, p, i, slot, midi.PIM_None, glob)
+        raise
     return abs(v_best - want) <= tol * 2
 
 
