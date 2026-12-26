@@ -124,6 +124,47 @@ class TaskValidationTests(unittest.TestCase):
                 self.assertTrue(local_approval_is_valid("task-01", "abc123"))
                 self.assertFalse(local_approval_is_valid("task-01", "changed-payload"))
 
+class DraftExecutionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_draft_call_stops_if_draft_mode_cannot_be_enabled(self):
+        from unittest.mock import AsyncMock, patch
+        from bridge.agent import run_task
+
+        failed_begin = {"isError": True, "content": [{"type": "text", "text": "draft mode unavailable"}]}
+        with patch("bridge.agent.call_local_tool", new=AsyncMock(return_value=failed_begin)) as call:
+            with self.assertRaisesRegex(RuntimeError, "edit command was not sent"):
+                await run_task(
+                    {
+                        "task_id": "draft-01",
+                        "schema_version": 1,
+                        "operation": "draft_call",
+                        "tool": "fl_notes",
+                        "arguments": {"notes": [[60, 0, 1, 100]]},
+                    },
+                    "http://127.0.0.1:8765/mcp",
+                )
+        self.assertEqual(call.await_count, 1)
+        self.assertEqual(call.await_args.args[1], "fl_transport")
+
+    async def test_draft_call_sends_edit_only_after_successful_draft_mode(self):
+        from unittest.mock import AsyncMock, patch
+        from bridge.agent import run_task
+
+        begin = {"isError": False, "content": []}
+        edit = {"isError": False, "content": [{"type": "text", "text": "draft created"}]}
+        with patch("bridge.agent.call_local_tool", new=AsyncMock(side_effect=[begin, edit])) as invoke:
+            result = await run_task(
+                {
+                    "task_id": "draft-02",
+                    "schema_version": 1,
+                    "operation": "draft_call",
+                    "tool": "fl_notes",
+                    "arguments": {"notes": [[60, 0, 1, 100]]},
+                },
+                "http://127.0.0.1:8765/mcp",
+            )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(invoke.await_count, 2)
+        self.assertEqual(invoke.await_args_list[1].args[1], "fl_notes")
 
 if __name__ == "__main__":
     unittest.main()
