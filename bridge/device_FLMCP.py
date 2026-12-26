@@ -3077,7 +3077,7 @@ def _op_link(r):
         ctrl = _idx(r.get("ci") or 0, 0, 16384, "control")
         ch = _idx(r.get("ch") or 0, 0, 15, "midi_channel")
         glob = bool(r.get("g"))
-        eid = int(r.get("eid")) if r.get("eid") is not None else 2147483647
+        eid = _idx(r.get("eid") if r.get("eid") is not None else 2147483647, 0, 2147483647, "event_id")
         res = device.linkToLastTweaked(ctrl, ch, glob, eid)
         found = _try(device.findEventID, ctrl, 1 if glob else 0)
         return {
