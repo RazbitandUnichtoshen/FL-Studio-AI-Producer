@@ -1675,7 +1675,7 @@ def _op_status(r):
             "name": _try(lambda: general.getProjectTitle()),
             "metro": bool(_try(general.getUseMetronome)),
             "pat": _try(patterns.patternNumber),
-            "ch": _try(channels.selectedChannel, False, 0, True),
+            "ch": _try(channels.selectedChannel, True, 0, True),
             "trk": _try(mixer.trackNumber),
             "n_ch": _try(channels.channelCount, True),
             "n_pat": _try(patterns.patternCount),
@@ -2465,7 +2465,7 @@ def _op_roll(r):
         patterns.jumpToPattern(p)
     if c >= 0:
         target = c
-        prev = _try(channels.selectedChannel, False, 0)
+        prev = _try(channels.selectedChannel, True, 0)
         channels.selectOneChannel(target)
         # FL does not retarget an already-open Piano Roll on selectOneChannel; reopen it cleanly.
         if ui.getVisible(midi.widPianoRoll) and prev != target:
