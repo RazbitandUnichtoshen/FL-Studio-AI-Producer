@@ -6,7 +6,7 @@ An AI-assisted music production agent for FL Studio. The user describes musical 
 
 **Integration prototype.** The selected ready-made adapter is [Rtur2003/FL-MCP](https://github.com/Rtur2003/FL-MCP). Its upstream README documents 14 MCP tools for project inspection, MIDI, arrangement, plugins, mixer, audio processing, rendering and rollback.
 
-The bridge now supports read-only inspection plus staged edits through FL-MCP draft mode. Supported staged edit tools are notes, step sequencer, channel/mixer settings and plugin parameters. Applying a staged queue requires a separate one-time approval created on the Windows PC; approval is bound to the exact pending task contents and expires after 30 minutes. FL-MCP creates its own undo checkpoint during Apply. This code has not yet been tested against a live FL Studio session or on the user's PC.
+The bridge supports read-only project and Playlist-clip inspection, staged MIDI/mixer/plugin edits, and a separate locally approved path for Playlist clip editing. Approved Playlist operations include move, trim, split, mute, remove, copy and pattern placement; FL-MCP creates a project backup and verifies/reloads the edited file. Offline audio chopping is also available through a constrained recipe that writes a new WAV without overwriting its source. Approved operations require a one-time local approval bound to the exact task contents and expiring after 30 minutes. The new bridge tests pass in GitHub Actions; live Playlist editing and audio processing still need verification on the user's FL Studio 21.2.2 / API 30 session.
 
 ## Architecture
 
@@ -27,7 +27,7 @@ This first handoff requires the project to have been saved in FL Studio. It expo
 1. Inspect the active FL Studio project, channels, mixer, plugins and transport.
 2. Create and edit MIDI notes, patterns and arrangements.
 3. Edit mixer levels, routing and loaded plugin parameters.
-4. Arrange, chop and process audio clips; render previews.
+4. Move, trim, split and copy Playlist clips; chop audio offline into new WAVs; render previews.
 5. Build vocal chains and use pitch/formant shifting and effects.
 6. Let the user listen, give corrections and request another pass.
 
@@ -39,7 +39,7 @@ This first handoff requires the project to have been saved in FL Studio. It expo
 - The bootstrap uses `uv`-managed Python 3.12 stored under `%LOCALAPPDATA%` (outside roaming/OneDrive AppData where possible); system Python is not required. The MCP client SDK pin matches the upstream FL-MCP dependency range (`mcp>=2.3,<3`).
 - Do not upload complete projects/audio by default.
 - Never execute arbitrary shell commands or code from GitHub tasks. Desktop actions are named and allow-listed; project writes still require local approval.
-- Write operations must be staged in FL-MCP draft mode; Apply requires a local one-time approval and uses FL-MCP's undo checkpoint/rollback.
+- MIDI/mixer/plugin writes are staged in FL-MCP draft mode; Apply requires local approval. Playlist clip edits use FL-MCP's own backup/verify/reload workflow and require separate local approval. Offline chops never overwrite the source file.
 
 ## Documentation
 
