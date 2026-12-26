@@ -66,19 +66,30 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertEqual(len(count_calls[0].args), 0)
     def test_api30_step_parameter_calls_use_supported_signatures(self):
         tree = ast.parse(self.source)
-        calls = [
+        references = [
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "channels"
+            and node.attr == "getCurrentStepParam"
+        ]
+        self.assertEqual(len(references), 1)
+        reader = next(
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and node.func is ast.Name(id="_try")
+            and node.args and node.args[0] is references[0]
+        )
+        self.assertEqual(len(reader.args), 4,
+                         "_try passes the function plus three API 30 arguments")
+        writes = [
             node for node in ast.walk(tree)
             if isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
             and isinstance(node.func.value, ast.Name)
             and node.func.value.id == "channels"
+            and node.func.attr == "setStepParameterByIndex"
         ]
-        reads = [node for node in calls if node.func.attr == "getCurrentStepParam"]
-        writes = [node for node in calls if node.func.attr == "setStepParameterByIndex"]
-        self.assertEqual(len(reads), 1)
-        self.assertEqual(len(reads[0].args), 3,
-                         "API 30 getCurrentStepParam takes channel, step and parameter")
-        self.assertEqual(len(writes), 2)
+        self.assertEqual(len(writes), 4)
         self.assertTrue(all(len(node.args) == 5 for node in writes),
                          "API 30 setStepParameterByIndex uses five arguments; no global-index flag")
 
