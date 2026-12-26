@@ -20,7 +20,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 <Button x:Name="Start" Content="Запустить агента" Height="40" Background="#7657D6" Foreground="White" BorderThickness="0" Margin="0,0,0,8"/>
 <Button x:Name="Stop" Content="Остановить агента" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,16"/>
 <Button x:Name="ApproveDraft" Content="Проверить и применить черновик" Height="42" Background="#7657D6" Foreground="White" BorderThickness="0" Margin="0,0,0,12"/>
-<Button x:Name="Studio" Content="Открыть FL-MCP Studio" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
+<Button x:Name="ExportAudio" Content="Экспортировать дорожки для анализа" Height="40" Background="#7657D6" Foreground="White" BorderThickness="0" Margin="0,0,0,8"/><Button x:Name="AudioFolder" Content="Открыть экспортированные дорожки" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/><Button x:Name="Studio" Content="Открыть FL-MCP Studio" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
 <Button x:Name="Settings" Content="Настройки подключения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
 <Button x:Name="Folder" Content="Папка приложения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
 <Button x:Name="Refresh" Content="Обновить статус" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/><TextBlock Text="УДАЛЁННАЯ ДИАГНОСТИКА" FontSize="10" Foreground="#8E93A8" Margin="0,10,0,7"/><Button x:Name="PcCheck" Content="Проверить Windows" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,6"/><Button x:Name="FlCheck" Content="Проверить FL Studio" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,6"/><Button x:Name="GetLogs" Content="Получить логи агента" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,6"/><Button x:Name="PyCheck" Content="Версия Python" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/><Button x:Name="OpenResult" Content="Открыть файл результата" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8" IsEnabled="False"/>
@@ -32,7 +32,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 '@
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in @("AgentStatus","QueueStatus","ResultStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","OpenResult","Clear","Log","Footer","PcCheck","FlCheck","GetLogs","PyCheck","RemotePowerShell","ApproveDraft")) { $ui[$n] = $Window.FindName($n) }
+foreach ($n in @("AgentStatus","QueueStatus","ResultStatus","McpStatus","Endpoint","Start","Stop","ExportAudio","AudioFolder","Studio","Settings","Folder","Refresh","OpenResult","Clear","Log","Footer","PcCheck","FlCheck","GetLogs","PyCheck","RemotePowerShell","ApproveDraft")) { $ui[$n] = $Window.FindName($n) }
 
 $initialConfig = Get-Content $Config -Raw | ConvertFrom-Json
 $ui.RemotePowerShell.IsChecked = [bool]$initialConfig.allow_remote_powershell
@@ -96,6 +96,8 @@ $ui.Stop.Add_Click({
     if ($p) { $answer=[System.Windows.MessageBox]::Show("Остановить локального агента?","Kitan AI Studio","YesNo","Warning"); if ($answer -eq "Yes") { & "$env:SystemRoot\System32\taskkill.exe" /PID $p.ProcessId /T /F | Out-Null; Remove-Item $PidFile -Force -ErrorAction SilentlyContinue } }
     Refresh-UI
 })
+$ui.ExportAudio.Add_Click({ Submit-AudioExport })
+$ui.AudioFolder.Add_Click({ Submit-WindowsAction "open_audio_exports" })
 $ui.Studio.Add_Click({ if (Test-Path $Runtime.flmcp) { Start-Process -FilePath $Runtime.flmcp -ArgumentList "app --native" } else { [System.Windows.MessageBox]::Show("FL-MCP CLI не найден.","Kitan AI Studio") | Out-Null } })
 $ui.Settings.Add_Click({ Start-Process notepad.exe -ArgumentList ('"'+$Config+'"') })
 $ui.Folder.Add_Click({ Start-Process explorer.exe -ArgumentList ('"'+$AppDir+'"') })
@@ -143,6 +145,28 @@ function Submit-WindowsAction([string]$Action) {
         Invoke-RestMethod -Method Put -Uri "https://api.github.com/repos/$repo/contents/$path" -Headers $headers -Body $body -ContentType "application/json" -TimeoutSec 10 | Out-Null
         $ui.Footer.Text = "Задача отправлена: $taskId"
         $ui.Log.AppendText([Environment]::NewLine + "[$(Get-Date -Format HH:mm:ss)] Отправлена диагностика: $Action")
+    } catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null
+    }
+}
+function Submit-AudioExport {
+    try {
+        $cfg = Get-Content $Config -Raw | ConvertFrom-Json
+        if (-not $cfg.github_token -or $cfg.github_token -like "PASTE_*") { throw "GitHub token is not configured." }
+        if (-not (Get-Agent)) { throw "Сначала запусти локального агента." }
+        if (-not (Test-Mcp)) { throw "FL-MCP недоступен. Открой FL Studio и проверь подключение." }
+        $repo = [string]$cfg.repository
+        $branch = [Uri]::EscapeDataString([string]$cfg.branch)
+        $root = ([string]$cfg.queue_root).Trim("/")
+        $taskId = "audio-export-" + [Guid]::NewGuid().ToString("N").Substring(0,16)
+        $task = @{ schema_version=1; task_id=$taskId; operation="audio_export" }
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($task | ConvertTo-Json -Compress))
+        $body = @{ message="Kitan AI Studio: export mixer stems"; content=[Convert]::ToBase64String($bytes); branch=[string]$cfg.branch } | ConvertTo-Json -Compress
+        $headers = @{ Authorization="Bearer $($cfg.github_token)"; Accept="application/vnd.github+json"; "X-GitHub-Api-Version"="2022-11-28"; "User-Agent"="Kitan-AI-Studio" }
+        $path = ([Uri]::EscapeDataString("$root/tasks/pending/$taskId.json") -replace "%2F","/")
+        Invoke-RestMethod -Method Put -Uri "https://api.github.com/repos/$repo/contents/$path" -Headers $headers -Body $body -ContentType "application/json" -TimeoutSec 10 | Out-Null
+        $ui.Footer.Text = "Экспорт дорожек поставлен в очередь: $taskId"
+        $ui.Log.AppendText([Environment]::NewLine + "[$(Get-Date -Format HH:mm:ss)] Запрошен экспорт дорожек: $taskId")
     } catch {
         [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null
     }
