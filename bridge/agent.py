@@ -105,6 +105,10 @@ def github(method: str, path: str, token: str, body: dict | None = None) -> Any:
         raise RuntimeError(f"GitHub API {exc.code}: {detail}") from exc
 
 
+def encoded_ref(branch: str) -> str:
+    return urllib.parse.quote(branch, safe="")
+
+
 def encoded_path(path: str) -> str:
     return urllib.parse.quote(path, safe="/")
 
@@ -361,7 +365,7 @@ def existing_result_matches(repo: str, branch: str, token: str, result_path: str
     """Return true only when a published result proves this exact task already ran."""
     try:
         existing = github(
-            "GET", f"/repos/{repo}/contents/{encoded_path(result_path)}?ref={branch}", token
+            "GET", f"/repos/{repo}/contents/{encoded_path(result_path)}?ref={encoded_ref(branch)}", token
         )
     except RuntimeError as exc:
         if " 404:" in str(exc):
