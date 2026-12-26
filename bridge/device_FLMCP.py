@@ -2202,6 +2202,8 @@ def _set_one(i, slot, glob, item, cache=None):
 
 def _preset_names(i, slot, glob, start, count):
     total = plugins.getPresetCount(i, slot, glob)
+    start = _idx(start, 0, total, "start")
+    count = _idx(count, 1, 120, "limit")
     return total, [
         [k, plugins.getName(i, slot, midi.FPN_Preset, k, glob)]
         for k in range(start, min(total, start + count))
@@ -2230,9 +2232,7 @@ def _op_preset(i, slot, glob, r):
             raise ValueError("cannot tell which preset is loaded; step with d instead")
         # a plugin that names no preset yet takes its first step forward to the first one
         steps = hits[0] - (-1 if at is None else at)
-    steps = int(steps or 0)
-    if abs(steps) > total:
-        raise ValueError("at most %d steps" % total)
+    steps = _idx(steps or 0, -total, total, "steps")
     for _ in range(abs(steps)):
         if steps > 0:
             plugins.nextPreset(i, slot, glob)
@@ -2402,7 +2402,7 @@ def _op_param(r):
         out["cols"] = ["i", "name", "val", "text", "ok"]
     elif act == "presets":
         total, rows = _preset_names(
-            i, slot, glob, int(r.get("st") or 0), _idx(r.get("n") or 40, 1, 120, "limit")
+            i, slot, glob, r.get("st") or 0, _idx(r.get("n") or 40, 1, 120, "limit")
         )
         out.update(
             {
@@ -2442,8 +2442,9 @@ def _op_param(r):
         find = _key(r.get("f"))
         limit = _idx(r.get("n") or 40, 1, 120, "limit")
         count = plugins.getParamCount(i, slot, glob)
+        start = _idx(r.get("st") or 0, 0, count, "start")
         rows, nxt = [], None
-        for k in range(int(r.get("st") or 0), count):
+        for k in range(start, count):
             name = plugins.getParamName(k, i, slot, glob)
             if name and (not find or find in _key(name)):
                 if len(rows) >= limit:
