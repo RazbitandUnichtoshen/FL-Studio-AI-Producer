@@ -237,7 +237,6 @@ class FLStudio21ControllerTests(unittest.TestCase):
         check = functions["_check_route"]
         source = ast.get_source_segment(self.source, check)
         self.assertIn('callable(getattr(mixer, "setRouteToLevel", None))', source)
-        self.assertLess(source.index('setRouteToLevel'), source.index('definitely_not_present')) if False else None
         self.assertIn('send-level control requires FL Studio API v36+', source)
 
     def test_send_level_reads_report_unknown_instead_of_inventing_full_level(self):
