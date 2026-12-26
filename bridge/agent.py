@@ -66,9 +66,16 @@ def load_config() -> dict[str, Any]:
     required = ("github_token", "repository", "branch")
     if any(not cfg.get(k) for k in required):
         raise SystemExit("Config must contain github_token, repository and branch.")
-    if "/" not in cfg["repository"]:
-        raise SystemExit("repository must be owner/name.")
-    queue_root = cfg.get("queue_root", "music-agent-queue").strip("/")
+    if not isinstance(cfg["repository"], str) or not re.fullmatch(
+        r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", cfg["repository"]
+    ):
+        raise SystemExit("repository must be a valid owner/name.")
+    if not isinstance(cfg["branch"], str) or not cfg["branch"] or len(cfg["branch"]) > 255:
+        raise SystemExit("branch must be a non-empty Git branch name of at most 255 characters.")
+    raw_queue_root = cfg.get("queue_root", "music-agent-queue")
+    if not isinstance(raw_queue_root, str):
+        raise SystemExit("queue_root must be a string.")
+    queue_root = raw_queue_root.strip("/")
     if not re.fullmatch(r"[A-Za-z0-9._/-]{1,120}", queue_root) or ".." in queue_root.split("/"):
         raise SystemExit("queue_root contains an invalid path.")
     cfg["queue_root"] = queue_root
@@ -103,7 +110,9 @@ def encoded_path(path: str) -> str:
 
 
 def safe_task_id(value: Any) -> str:
-    task_id = str(value or "")
+    if not isinstance(value, str):
+        raise ValueError("task_id must be a string.")
+    task_id = value
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", task_id):
         raise ValueError("Invalid task_id.")
     return task_id
@@ -306,7 +315,8 @@ async def run_task(
     task: dict[str, Any], endpoint: str, *, approval_required: bool = True, approval_hash: str = ""
 ) -> dict[str, Any]:
     task_id = safe_task_id(task.get("task_id"))
-    if task.get("schema_version") != 1:
+    version = task.get("schema_version")
+    if isinstance(version, bool) or version != 1:
         raise ValueError("Unsupported schema_version.")
     operation = task.get("operation")
 
