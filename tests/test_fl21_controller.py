@@ -64,6 +64,24 @@ class FLStudio21ControllerTests(unittest.TestCase):
         ]
         self.assertEqual(len(count_calls), 1)
         self.assertEqual(len(count_calls[0].args), 0)
+    def test_api30_step_parameter_calls_use_supported_signatures(self):
+        tree = ast.parse(self.source)
+        calls = [
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "channels"
+        ]
+        reads = [node for node in calls if node.func.attr == "getCurrentStepParam"]
+        writes = [node for node in calls if node.func.attr == "setStepParameterByIndex"]
+        self.assertEqual(len(reads), 1)
+        self.assertEqual(len(reads[0].args), 3,
+                         "API 30 getCurrentStepParam takes channel, step and parameter")
+        self.assertEqual(len(writes), 2)
+        self.assertTrue(all(len(node.args) == 5 for node in writes),
+                         "API 30 setStepParameterByIndex uses five arguments; no global-index flag")
+
     def test_no_api_v33_global_channel_flags_remain(self):
         tree = ast.parse(self.source)
         global_flag_positions = {
