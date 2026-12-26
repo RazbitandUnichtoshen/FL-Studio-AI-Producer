@@ -795,6 +795,25 @@ class FLStudio21ControllerTests(unittest.TestCase):
         namespace["_on_midi"](event)
         self.assertTrue(event.handled, "our protocol CCs must still be consumed")
 
+    def test_on_idle_keeps_pending_mute_repairs_after_transient_error(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "OnIdle"
+        )
+        pending = {3: [1, 0.0, 1]}
+        def fail_settle():
+            raise RuntimeError("temporary host API error")
+        namespace = {
+            "_pending_notes": [],
+            "_mutes": pending,
+            "_mutes_settle": fail_settle,
+            "_notes_settle": lambda: None,
+        }
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "idle.py", "exec"), namespace)
+        namespace["OnIdle"]()
+        self.assertEqual(pending, {3: [1, 0.0, 1]}, "a transient failure must not discard repair state")
+
     def test_json_parser_rejects_unescaped_control_characters(self):
         tree = ast.parse(self.source)
         parser = next(
