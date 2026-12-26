@@ -1448,8 +1448,9 @@ def _op_list(r):
         raise ValueError("kind must be one of " + ", ".join(sorted(_LISTS)))
     cols, lo, hi, make = maker(bool(r.get("a")))
     count = _idx(r.get("n") or 50, 1, 200, "count")
+    start = _idx(r.get("s") or 0, 0, 100000, "start")
     rows, nxt = [], None
-    for i in range(max(int(r.get("s") or 0), lo), hi + 1):
+    for i in range(max(start, lo), hi + 1):
         if len(rows) >= count:
             nxt = i
             break
