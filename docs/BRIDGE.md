@@ -149,6 +149,7 @@ To change the open project's audio or pattern clips, queue an `approved_call` us
   "tool": "fl_produce",
   "arguments": {
     "action": "edit",
+    "template": "D:\\\\OneDrive\\\\Desktop\\\\fl bot\\\\fllll\\\\Project_1\\\\Project_1.flp",
     "plan": "[{\\"op\\":\\"split\\",\\"clip\\":1,\\"at\\":8},{\\"op\\":\\"move\\",\\"clip\\":2,\\"at\\":12,\\"track\\":4}]"
   }
 }
