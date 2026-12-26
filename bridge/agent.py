@@ -363,6 +363,32 @@ async def run_task(
         result = {"isError": result.get("exit_code") not in (0, None), "content": [
             {"type": "text", "text": result.get("output", "")}
         ], "exit_code": result.get("exit_code")}
+    elif operation == "ui_action":
+        try:
+            from .windows_control import run_windows_action
+        except ImportError:
+            from windows_control import run_windows_action
+
+        if set(task) - {"schema_version", "task_id", "operation", "button"}:
+            raise ValueError("ui_action accepts only task_id, schema_version, operation and button.")
+        buttons = {
+            "check_windows": "system_status",
+            "check_flstudio": "flstudio_process",
+            "get_agent_logs": "agent_logs",
+            "python_version": "python_version",
+            "open_app_folder": "open_app_folder",
+            "open_flmcp_studio": "open_flmcp_studio",
+        }
+        button = task.get("button")
+        if button not in buttons:
+            raise ValueError("Unsupported UI button. Allowed: " + ", ".join(sorted(buttons)))
+        action_result = run_windows_action(buttons[button])
+        tool = f"ui_button:{button}"
+        result = {
+            "isError": action_result.get("exit_code") not in (0, None),
+            "content": [{"type": "text", "text": action_result.get("output", "")}],
+            "exit_code": action_result.get("exit_code"),
+        }
     elif operation == "mcp_call":
         tool = task.get("tool")
         arguments = validate_readonly_call(tool, task.get("arguments", {}))
@@ -388,7 +414,7 @@ async def run_task(
         result = await call_local_tool(endpoint, "fl_transport", {"action": "apply"})
         tool = "fl_transport"
     else:
-        raise ValueError("Unsupported operation. Use mcp_call, draft_begin, draft_review, draft_call, draft_discard or draft_apply.")
+        raise ValueError("Unsupported operation. Use ui_action, windows_action, mcp_call, draft_begin, draft_review, draft_call, draft_discard or draft_apply.")
 
     return {
         "schema_version": 1,
