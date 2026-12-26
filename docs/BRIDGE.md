@@ -128,3 +128,9 @@ The GitHub token is stored locally in the user's AppData folder, not in this rep
 On FL Studio 21 (MIDI controller API v30), mixer sends can be switched on/off, but send levels cannot be set or read with the controller API: `setRouteToLevel` and `getRouteToLevel` require API v36. The bridge rejects level writes on older versions before changing the route and reports unreadable levels as `null`. Routing uses the API-30 three-argument `setRouteTo` call followed by `afterRoutingChanged()`.
 
 Draft edits are sent only after FL Studio confirms that draft mode was entered successfully. If draft-mode entry returns an MCP error, the edit call is not sent.
+
+### Queue retry behavior
+
+Every published task result includes the SHA-256 hash of the exact pending JSON. If publishing succeeded but deleting the pending file failed, the next poll recognizes the matching result and acknowledges the pending entry without repeating the FL Studio operation. A changed task body produces a different hash and is not mistaken for a completed task.
+
+This closes the retry window after result publication. It cannot provide exactly-once execution if the agent or PC crashes after FL Studio performs an edit but before the result is published; that gap is inherent because FL Studio edits and GitHub publication are not one transaction.
