@@ -2770,14 +2770,21 @@ _KEYS = {
 }
 
 
-def _press(name):
+def _valid_key(name):
     name = str(name).lower()
+    if name in _KEYS or (
+        name.startswith("f") and name[1:].isdigit() and 1 <= int(name[1:]) <= 12
+    ):
+        return name
+    raise ValueError("unknown key %s (%s, f1-f12)" % (name, ", ".join(sorted(_KEYS))))
+
+
+def _press(name):
+    name = _valid_key(name)
     if name in _KEYS:
         _KEYS[name]()
-    elif name.startswith("f") and name[1:].isdigit() and 1 <= int(name[1:]) <= 12:
-        transport.globalTransport(midi.FPT_F1 + int(name[1:]) - 1, 1)
     else:
-        raise ValueError("unknown key %s (%s, f1-f12)" % (name, ", ".join(sorted(_KEYS))))
+        transport.globalTransport(midi.FPT_F1 + int(name[1:]) - 1, 1)
 
 
 def _win_state(name):
@@ -2921,8 +2928,11 @@ def _op_ui(r):
         return _win_state(name)
     if a == "key":
         keys = r.get("ks") or [r.get("k")]
+        if not isinstance(keys, (list, tuple)):
+            raise ValueError("keys must be a list")
         if len(keys) > 20:
             raise ValueError("at most 20 keys per call")
+        keys = [_valid_key(k) for k in keys]
         for k in keys:
             _press(k)
         return {"n": len(keys), "hint": _try(ui.getHintMsg)}
