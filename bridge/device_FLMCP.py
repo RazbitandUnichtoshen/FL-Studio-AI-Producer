@@ -1462,6 +1462,8 @@ def _check_route(send, level):
             raise ValueError("level needs send")
         if not float(level) < 0:  # below 0 takes the route away
             _num(level, 0, 1, "level")
+            if not callable(getattr(mixer, "setRouteToLevel", None)):
+                raise ValueError("send-level control requires FL Studio API v36+; this FL version can only enable or disable sends.")
 
 
 def _route(i, send, level):
@@ -1469,10 +1471,10 @@ def _route(i, send, level):
         return
     dest = int(send)
     if level is not None and float(level) < 0:
-        mixer.setRouteTo(i, dest, False, True)
+        mixer.setRouteTo(i, dest, False)
         _try(mixer.afterRoutingChanged)
         return
-    mixer.setRouteTo(i, dest, True, True)
+    mixer.setRouteTo(i, dest, True)
     if level is not None:
         mixer.setRouteToLevel(i, dest, float(level))
     _try(mixer.afterRoutingChanged)
@@ -2254,8 +2256,9 @@ def _track_sends(trk, n_trk):
     out = []
     for d in range(n_trk):
         if d != trk and _try(mixer.getRouteSendActive, trk, d):
-            lvl = _try(mixer.getRouteToLevel, trk, d)
-            out.append([d, mixer.getTrackName(d), _r(1.0 if lvl is None else lvl)])
+            get_level = getattr(mixer, "getRouteToLevel", None)
+            lvl = _try(get_level, trk, d) if callable(get_level) else None
+            out.append([d, mixer.getTrackName(d), None if lvl is None else _r(lvl)])
             if len(out) >= 32:
                 break
     return out
@@ -2299,8 +2302,9 @@ def _plug_io(i, slot, glob):
         in_trks = []
         for s in range(n_trk):
             if s != i and _try(mixer.getRouteSendActive, s, i):
-                lvl = _try(mixer.getRouteToLevel, s, i)
-                in_trks.append([s, mixer.getTrackName(s), _r(1.0 if lvl is None else lvl)])
+                get_level = getattr(mixer, "getRouteToLevel", None)
+                lvl = _try(get_level, s, i) if callable(get_level) else None
+                in_trks.append([s, mixer.getTrackName(s), None if lvl is None else _r(lvl)])
                 if len(in_trks) >= 32:
                     break
         out.update(
