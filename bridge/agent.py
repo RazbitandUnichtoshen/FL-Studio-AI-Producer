@@ -411,8 +411,24 @@ async def run_task(
                 "out_dir": str(export_dir),
             },
         )
+        export_notes = [f"Export folder: {export_dir}"]
+        if not result.get("isError"):
+            import zipfile
+
+            audio_files = sorted(export_dir.rglob("*.wav"))
+            if audio_files:
+                archive = export_dir.parent / f"{task_id}.zip"
+                with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+                    for audio_file in audio_files:
+                        bundle.write(audio_file, audio_file.relative_to(export_dir))
+                export_notes.extend([
+                    f"Prepared archive: {archive}",
+                    f"Exported WAV stems: {len(audio_files)}",
+                ])
+            else:
+                export_notes.append("No WAV stems were found; inspect the FL-MCP render result.")
         result["content"] = list(result.get("content", [])) + [
-            {"type": "text", "text": f"Export folder: {export_dir}"}
+            {"type": "text", "text": note} for note in export_notes
         ]
     elif operation in {"draft_begin", "draft_review", "draft_discard"}:
         action = {
