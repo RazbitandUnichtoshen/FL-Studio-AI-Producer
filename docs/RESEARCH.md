@@ -109,3 +109,13 @@ A static signature audit found one concrete API-30 defect: `channels.soloChannel
 - The controller now rejects a requested send-level write before changing routing when `setRouteToLevel` is unavailable. Send listings report `null` for unknown levels instead of inventing `1.0`.
 - `draft_call` now stops immediately if the request to enter FL draft mode returns an MCP error; it never sends the edit tool call after a failed draft-mode request.
 - Regression tests cover the API 30 route signature, API 36 send-level feature detection, unknown send-level readback, and failed draft-mode entry.
+
+### Follow-up static audit (2026-12-26)
+
+A second pass found and corrected four additional edge cases:
+
+- Step rollback called `channels.getGridBit` with the API-v33 `useGlobalIndex=True` argument. FL Studio 21/API 30 only accepts the grouped channel index and step here; the extra argument was removed.
+- Playlist-track selection is a toggle in the FL API. The setter now reads `playlist.isTrackSelected` and toggles only when the requested state differs, so setting `select=true` no longer deselects an already-selected track.
+- `mixer.setCurrentTempo` (API 38) and `mixer.setPluginMixLevel` (API 37) return no value on success. The previous fallback logic mistook that normal `None` return for failure and could issue a second write through REC events. Both paths now treat a non-raising call as success and use the fallback only when the API is absent or raises.
+
+Regression tests cover all four cases. These are source-level and CI checks; they do not replace a live test in the user's FL Studio 21.2.2 session.
