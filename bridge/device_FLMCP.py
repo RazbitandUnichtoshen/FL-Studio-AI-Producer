@@ -1963,7 +1963,11 @@ def _target(value, unit):
         if key is None:
             raise ValueError("unknown unit " + unit)
         canon = _UNITS[key]
-        return (got[0] * canon[1], canon[0]) if not got[1] else got
+        if got[1]:
+            if got[1] != canon[0]:
+                raise ValueError("value is in %s, not %s" % (got[1], unit))
+            return got[0], canon[0]
+        return got[0] * canon[1], canon[0]
     return got
 
 
