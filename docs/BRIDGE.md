@@ -152,7 +152,7 @@ The agent deliberately does not expose arbitrary `fl_call`, shell, PowerShell, f
 
 ## Safety boundary
 
-- Read-only `mcp_call` tasks still permit only `fl_status` and `fl_list`.
+- Read-only `mcp_call` tasks permit `fl_status`, `fl_list` and `fl_produce action=edit` without a plan (clip listing only).
 - Draft edits are limited to `fl_notes`, `fl_steps`, `fl_set` and `fl_param`. Separate locally approved calls are limited to the validated Playlist clip editor and offline audio chop; no arbitrary MCP calls, shell, PowerShell, Python or file-system commands.
 - `fl_notes` cannot remotely trigger immediate apply, clear the whole note queue or play a live preview.
 - FL-MCP draft mode holds supported edits until Apply. Its apply operation creates one undo checkpoint and stops on the first failure, leaving remaining edits staged.
