@@ -1,3 +1,4 @@
+import base64
 import json
 import tempfile
 import time
@@ -165,6 +166,23 @@ class DraftExecutionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "completed")
         self.assertEqual(invoke.await_count, 2)
         self.assertEqual(invoke.await_args_list[1].args[1], "fl_notes")
+class PublishedResultIdempotencyTests(unittest.TestCase):
+    def test_matching_task_hash_prevents_replaying_published_task(self):
+        from unittest.mock import patch
+        from bridge.agent import existing_result_matches
+
+        payload = base64.b64encode(json.dumps({"task_hash": "same-hash"}).encode()).decode()
+        with patch("bridge.agent.github", return_value={"content": payload}) as request:
+            self.assertTrue(existing_result_matches("owner/repo", "main", "token", "queue/results/job.json", "same-hash"))
+        self.assertEqual(request.call_count, 1)
+
+    def test_different_or_missing_task_hash_does_not_skip_task(self):
+        from unittest.mock import patch
+        from bridge.agent import existing_result_matches
+
+        payload = base64.b64encode(json.dumps({"task_hash": "older-hash"}).encode()).decode()
+        with patch("bridge.agent.github", return_value={"content": payload}):
+            self.assertFalse(existing_result_matches("owner/repo", "main", "token", "queue/results/job.json", "new-hash"))
 
 if __name__ == "__main__":
     unittest.main()
