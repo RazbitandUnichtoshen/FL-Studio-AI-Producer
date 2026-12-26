@@ -211,14 +211,14 @@ class QueueRetrySafetyTests(unittest.TestCase):
             "path": "music-agent-queue/tasks/pending/job-01.json",
             "size": len(json.dumps(task).encode("utf-8")),
         }
-        with patch("bridge.agent.github", side_effect=[raw, RuntimeError("GitHub API 502: temporary outage")]) as request, \\
-             patch("bridge.agent.run_task") as run_task, \\
-             patch("bridge.agent.publish_result") as publish:
-            with self.assertRaisesRegex(RuntimeError, "502"):
-                process_one(cfg, entry)
+        with patch("bridge.agent.github", side_effect=[raw, RuntimeError("GitHub API 502: temporary outage")]) as request:
+            with patch("bridge.agent.run_task") as run_task:
+                with patch("bridge.agent.publish_result") as publish:
+                    with self.assertRaisesRegex(RuntimeError, "502"):
+                        process_one(cfg, entry)
+                    run_task.assert_not_called()
+                    publish.assert_not_called()
         self.assertEqual(request.call_count, 2)
-        run_task.assert_not_called()
-        publish.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
