@@ -149,6 +149,9 @@ class FLStudio21ControllerTests(unittest.TestCase):
         # These flags predate API 30: selectedChannel.indexGlobal since API 5,
         # channelCount.globalCount since API 3. They are NOT the API-v33 flags.
         self.assertEqual(len(selected.args[1:]), 3)
+        self.assertIsInstance(selected.args[1], ast.Constant)
+        self.assertIs(selected.args[1].value, True,
+                      "canBeNone must report -1 when no channel is selected")
         self.assertIsInstance(selected.args[3], ast.Constant)
         self.assertIs(selected.args[3].value, True)
         self.assertEqual(len(count.args[1:]), 1)
@@ -437,6 +440,9 @@ class FLStudio21ControllerTests(unittest.TestCase):
         ]
         self.assertEqual(len(calls), 1)
         self.assertEqual(len(calls[0].args), 3)
+        self.assertIsInstance(calls[0].args[1], ast.Constant)
+        self.assertIs(calls[0].args[1].value, True,
+                      "A missing selection must return -1 so channel zero can be selected.")
         self.assertFalse(
             isinstance(calls[0].args[-1], ast.Constant) and calls[0].args[-1].value is True,
             "The previous selection must be returned in the same grouped index space as target.",
