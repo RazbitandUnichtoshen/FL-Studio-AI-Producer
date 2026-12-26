@@ -448,7 +448,7 @@ class FLStudio21ControllerTests(unittest.TestCase):
             node for node in tree.body
             if isinstance(node, ast.FunctionDef) and node.name == "_is_read"
         )
-        namespace = {}
+        namespace = {"_READS": ("ping", "status", "summary", "list", "peaks", "probe", "diag", "api", "again", "changes")}
         exec(compile(ast.Module(body=[function], type_ignores=[]), "read_classification.py", "exec"), namespace)
         is_read = namespace["_is_read"]
         self.assertTrue(is_read({"o": "param", "a": "list"}))
