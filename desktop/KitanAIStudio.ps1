@@ -1,4 +1,4 @@
-param([string]$AppDir = (Join-Path $env:APPDATA "FLStudioAIProducer"))
+﻿param([string]$AppDir = (Join-Path $env:APPDATA "FLStudioAIProducer"))
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $Runtime = Get-Content (Join-Path $AppDir "runtime.json") -Raw | ConvertFrom-Json
@@ -9,7 +9,7 @@ $ErrLog = Join-Path $AppDir "agent-ui-error.log"
 if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "Runtime missing. Run the installer again." }
 
 [xml]$xaml = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Kitan AI Studio" Height="680" Width="1000" MinHeight="580" MinWidth="820" WindowStartupLocation="CenterScreen" Background="#101117" Foreground="#E8EAF2" FontFamily="Segoe UI">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Kitan AI Studio" Height="680" Width="1000" MinHeight="580" MinWidth="820" WindowStartupLocation="CenterScreen" Background="#101117" Foreground="#E8EAF2" FontFamily="Segoe UI">
 <Grid Margin="22"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 <DockPanel Grid.Row="0" Margin="0,0,0,18"><StackPanel><TextBlock Text="KITAN AI STUDIO" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="FL Studio control center" Foreground="#8E93A8" Margin="1,4,0,0"/></StackPanel><Border DockPanel.Dock="Right" Background="#202231" CornerRadius="9" Padding="12,8" VerticalAlignment="Center"><TextBlock Text="LOCAL BRIDGE  •  FL STUDIO 21" FontSize="11" Foreground="#B6B9C9"/></Border></DockPanel>
 <Grid Grid.Row="1" Margin="0,0,0,16"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -26,7 +26,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 <Border Background="#222432" CornerRadius="8" Padding="10"><TextBlock Text="Изменения сначала проходят через черновик. Применение требует отдельного подтверждения на этом ПК." TextWrapping="Wrap" FontSize="12" Foreground="#B5B8C8"/></Border></StackPanel></Border>
 <Border Grid.Column="1" Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="7,0,0,0"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><DockPanel Margin="0,0,0,9"><TextBlock Text="ЖУРНАЛ РАБОТЫ" FontSize="11" Foreground="#8E93A8"/><Button x:Name="Clear" Content="Очистить экран" DockPanel.Dock="Right" Padding="8,3" Background="#292C3A" Foreground="White"/></DockPanel><TextBox x:Name="Log" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#11131B" Foreground="#C9CDDA" BorderBrush="#303344" FontFamily="Consolas" FontSize="12" Padding="9"/></Grid></Border></Grid>
 <DockPanel Grid.Row="3" Margin="2,13,2,0"><TextBlock Text="Kitan AI Studio" Foreground="#666B80" FontSize="11"/><TextBlock x:Name="Footer" Text="Локальный режим" Foreground="#85899B" FontSize="11" HorizontalAlignment="Right"/></DockPanel>
-<TextBlock Text="KITAN" FontSize="96" FontWeight="Bold" Foreground="#08FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,18" IsHitTestVisible="False"/>
+<TextBlock Grid.RowSpan="4" Text="KITAN" FontSize="96" FontWeight="Bold" Foreground="#08FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,18" IsHitTestVisible="False"/>
 </Grid></Window>
 '@
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
