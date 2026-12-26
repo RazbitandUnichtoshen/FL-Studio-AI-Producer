@@ -375,6 +375,29 @@ class FLStudio21ControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not"):
             target("2 ms", "khz")
 
+    def test_clip_validates_all_source_and_destination_bars_before_ui_or_edits(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_clip"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertLess(source.index("dest_bars = [_num"), source.index("ui.showWindow"))
+        self.assertLess(source.index("source_bars = (s_bar, e_bar)"), source.index("ui.showWindow"))
+        self.assertIn("if not 1 <= len(dests) <= 64:", source)
+        self.assertNotIn("dests[:64]", source)
+
+    def test_markers_are_fully_validated_before_first_marker_is_added(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_markers"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertLess(source.index("prepared.append"), source.index("for ticks, name in prepared:"))
+        self.assertLess(source.index("for ticks, name in prepared:"), source.index("arrangement.addAutoTimeMarker"))
+        self.assertIn("len(markers) > 64", source)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
