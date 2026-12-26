@@ -79,6 +79,9 @@ def load_config() -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z0-9._/-]{1,120}", queue_root) or ".." in queue_root.split("/"):
         raise SystemExit("queue_root contains an invalid path.")
     cfg["queue_root"] = queue_root
+    if "allow_remote_powershell" in cfg and not isinstance(cfg["allow_remote_powershell"], bool):
+        raise SystemExit("allow_remote_powershell must be a boolean.")
+    cfg["allow_remote_powershell"] = cfg.get("allow_remote_powershell", False)
     return cfg
 
 
@@ -316,7 +319,8 @@ async def call_local_tool(
 
 
 async def run_task(
-    task: dict[str, Any], endpoint: str, *, approval_required: bool = True, approval_hash: str = ""
+    task: dict[str, Any], endpoint: str, *, approval_required: bool = True, approval_hash: str = "",
+    remote_powershell_enabled: bool = False, github_token: str = ""
 ) -> dict[str, Any]:
     task_id = safe_task_id(task.get("task_id"))
     version = task.get("schema_version")
@@ -324,7 +328,26 @@ async def run_task(
         raise ValueError("Unsupported schema_version.")
     operation = task.get("operation")
 
-    if operation == "windows_action":
+    if operation == "powershell":
+        if not remote_powershell_enabled:
+            raise PermissionError(
+                "Remote PowerShell is disabled on this PC. Enable it in Kitan AI Studio first."
+            )
+        if set(task) - {"schema_version", "task_id", "operation", "script", "timeout_seconds"}:
+            raise ValueError("powershell accepts only task_id, schema_version, operation, script and timeout_seconds.")
+        from windows_control import run_powershell_script
+
+        ps_result = run_powershell_script(
+            task.get("script"), task.get("timeout_seconds", 45), github_token
+        )
+        tool = "powershell"
+        result = {
+            "isError": ps_result.get("exit_code") not in (0,) or ps_result.get("timed_out", False),
+            "exit_code": ps_result.get("exit_code"),
+            "timed_out": ps_result.get("timed_out", False),
+            "content": [{"type": "text", "text": ps_result.get("output", "")}],
+        }
+    elif operation == "windows_action":
         from windows_control import run_windows_action
 
         if set(task) - {"schema_version", "task_id", "operation", "action"}:
@@ -491,6 +514,8 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
                     cfg.get("mcp_endpoint", "http://127.0.0.1:8765/mcp"),
                     approval_required=True,
                     approval_hash=task_hash,
+                    remote_powershell_enabled=cfg.get("allow_remote_powershell", False),
+                    github_token=token,
                 )
             )
             result["task_hash"] = task_hash
