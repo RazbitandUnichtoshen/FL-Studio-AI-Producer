@@ -301,7 +301,9 @@ async def run_task(
     elif operation == "draft_call":
         tool = task.get("tool")
         arguments = validate_draft_call(tool, task.get("arguments", {}))
-        await call_local_tool(endpoint, "fl_transport", {"action": "draft", "value": 1})
+        draft_result = await call_local_tool(endpoint, "fl_transport", {"action": "draft", "value": 1})
+        if draft_result.get("isError"):
+            raise RuntimeError("FL Studio refused draft mode; the edit command was not sent.")
         result = await call_local_tool(endpoint, tool, arguments, draft_only=True)
     elif operation == "draft_apply":
         if approval_required:
