@@ -52,10 +52,10 @@ function Test-Mcp {
 function Refresh-UI {
     $p=Get-Agent
     if ($p) { $ui.AgentStatus.Text="Работает • PID $($p.ProcessId)"; $ui.Start.IsEnabled=$false; $ui.Stop.IsEnabled=$true } else { $ui.AgentStatus.Text="Остановлен"; $ui.Start.IsEnabled=$true; $ui.Stop.IsEnabled=$false }
-    if (Test-Mcp) { $ui.McpStatus.Text="Подключён" } else { $ui.McpStatus.Text="Не найден" }
+    if (Test-Mcp) { $ui.McpStatus.Text="Порт открыт" } else { $ui.McpStatus.Text="Порт недоступен" }
     $ui.Endpoint.Text=Get-Endpoint
     $lines=@()
-    foreach ($f in @($OutLog,$ErrLog)) { if (Test-Path $f) { $lines+=Get-Content $f -Tail 100 -ErrorAction SilentlyContinue } }
+    foreach ($f in @($OutLog,$ErrLog)) { if (Test-Path $f) { $lines+=Get-Content $f -Encoding UTF8 -Tail 100 -ErrorAction SilentlyContinue } }
     $ui.Log.Text=$lines -join [Environment]::NewLine
     $ui.Log.ScrollToEnd()
 }
