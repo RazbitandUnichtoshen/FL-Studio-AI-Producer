@@ -61,7 +61,7 @@ List the project's channels:
 }
 ```
 
-The agent writes results to `music-agent-queue/results/<task_id>.json` and removes the pending task only after the result has been published.
+The agent writes results to `music-agent-queue/results/<task_id>.json` and removes the pending task only after the result has been published. A transient GitHub error while checking for a prior result leaves the pending task untouched for the next poll. The agent also takes a per-user process lock so launching the agent twice cannot make two local pollers execute the same task concurrently.
 
 ## Draft editing workflow
 
@@ -121,7 +121,7 @@ The local approval command must be run on the Windows PC after reviewing the dra
 
 ## Credentials and privacy
 
-The GitHub token is stored locally in the user's AppData folder, not in this repository. Use a fine-grained token scoped only to the private archive with Contents read/write access. Revoke it if the PC is shared or compromised. Do not upload complete projects or audio by default.
+The GitHub token is stored locally in the user's AppData folder, not in this repository. Use a fine-grained token scoped only to the private archive with Contents read/write access. The installer restricts the AppData folder ACL to the current Windows account and stops if that ACL cannot be applied. Revoke the token if the PC is shared or compromised. Do not upload complete projects or audio by default.
 
 ### FL Studio 21 mixer routing limits
 
@@ -133,4 +133,4 @@ Draft edits are sent only after FL Studio confirms that draft mode was entered s
 
 Every published task result includes the SHA-256 hash of the exact pending JSON. If publishing succeeded but deleting the pending file failed, the next poll recognizes the matching result and acknowledges the pending entry without repeating the FL Studio operation. A changed task body produces a different hash and is not mistaken for a completed task.
 
-This closes the retry window after result publication. It cannot provide exactly-once execution if the agent or PC crashes after FL Studio performs an edit but before the result is published; that gap is inherent because FL Studio edits and GitHub publication are not one transaction.
+This closes the retry window after result publication. The controller also compares exact MIDI request bytes, not just short frame checksums, before treating a frame as a retry. It cannot provide exactly-once execution if the agent or PC crashes after FL Studio performs an edit but before the result is published; that gap is inherent because FL Studio edits and GitHub publication are not one transaction.
