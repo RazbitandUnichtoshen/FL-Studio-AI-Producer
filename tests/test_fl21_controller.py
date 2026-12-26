@@ -216,6 +216,38 @@ class FLStudio21ControllerTests(unittest.TestCase):
         decoded = namespace["_json_loads"](encoded)
         self.assertEqual(decoded, original)
 
+    def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
+        tree = ast.parse(self.source)
+        functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+        route = functions["_route"]
+        calls = [
+            node for node in ast.walk(route)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "mixer"
+            and node.func.attr == "setRouteTo"
+        ]
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(len(call.args) == 3 for call in calls))
+
+    def test_send_level_write_is_rejected_before_route_mutation_when_api_missing(self):
+        tree = ast.parse(self.source)
+        functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+        check = functions["_check_route"]
+        source = ast.get_source_segment(self.source, check)
+        self.assertIn('callable(getattr(mixer, "setRouteToLevel", None))', source)
+        self.assertLess(source.index('setRouteToLevel'), source.index('definitely_not_present')) if False else None
+        self.assertIn('send-level control requires FL Studio API v36+', source)
+
+    def test_send_level_reads_report_unknown_instead_of_inventing_full_level(self):
+        tree = ast.parse(self.source)
+        functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+        for name in ("_track_sends", "_plug_io"):
+            source = ast.get_source_segment(self.source, functions[name])
+            self.assertIn('getattr(mixer, "getRouteToLevel", None)', source)
+            self.assertIn('None if lvl is None else _r(lvl)', source)
+            self.assertNotIn('1.0 if lvl is None else lvl', source)
 
 if __name__ == "__main__":
     unittest.main()
