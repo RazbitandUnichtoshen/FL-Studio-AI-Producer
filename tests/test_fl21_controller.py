@@ -721,5 +721,25 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn("slot, glob = -1, False", source)
         self.assertIn('slot, glob = _idx(r["s"], 0, slots - 1, "slot"), False', source)
 
+
+    def test_api30_channel_volume_uses_mode_argument_not_global_index(self):
+        tree = ast.parse(self.source)
+        calls = [
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "channels"
+            and node.func.attr == "getChannelVolume"
+        ]
+        self.assertTrue(calls)
+        # API 30 has (index, mode); useGlobalIndex was only added in API 33.
+        self.assertTrue(all(len(call.args) == 2 for call in calls))
+        self.assertTrue(all(isinstance(call.args[1], ast.Constant) and call.args[1].value is False for call in calls))
+
+    def test_controller_docstring_matches_midi_only_transport(self):
+        self.assertIn("uses MIDI-only transport", self.source[:800])
+        self.assertNotIn("A long request or answer travels as a file", self.source[:800])
+
 if __name__ == "__main__":
     unittest.main()
