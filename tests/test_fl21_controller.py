@@ -273,6 +273,17 @@ class FLStudio21ControllerTests(unittest.TestCase):
         ]
         self.assertEqual(len(playlist_select), 1)
 
+    def test_plugin_mix_setter_none_return_does_not_trigger_fallback_write(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_slot_mix_set"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn("if callable(fn):", source)
+        self.assertIn("fn(i, slot, float(val), midi.PIM_None)", source)
+        self.assertNotIn("_try(fn, i, slot, float(val), midi.PIM_None)", source)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
