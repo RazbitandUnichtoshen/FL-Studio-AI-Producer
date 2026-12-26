@@ -21,8 +21,10 @@ RedirectionGuard=no
 [Files]
 Source: "..\install-windows.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\bridge\agent.py"; DestDir: "{app}\bridge"; Flags: ignoreversion
+Source: "..\bridge\windows_control.py"; DestDir: "{app}\bridge"; Flags: ignoreversion
 Source: "..\bridge\config.example.json"; DestDir: "{app}\bridge"; Flags: ignoreversion
 Source: "..\bridge\device_FLMCP.py"; DestDir: "{app}\bridge"; Flags: ignoreversion
 Source: "..\bridge\Install-FLController.ps1"; DestDir: "{app}\bridge"; Flags: ignoreversion
+Source: "..\desktop\KitanAIStudio.ps1"; DestDir: "{app}\desktop"; Flags: ignoreversion
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoExit -NoProfile -ExecutionPolicy Bypass -File ""{app}\install-windows.ps1"""; Flags: waituntilterminated
