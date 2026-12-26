@@ -324,7 +324,17 @@ async def run_task(
         raise ValueError("Unsupported schema_version.")
     operation = task.get("operation")
 
-    if operation == "mcp_call":
+    if operation == "windows_action":
+        from windows_control import run_windows_action
+
+        if set(task) - {"schema_version", "task_id", "operation", "action"}:
+            raise ValueError("windows_action accepts only task_id, schema_version, operation and action.")
+        result = run_windows_action(task.get("action"))
+        tool = "windows_action"
+        result = {"isError": result.get("exit_code") not in (0, None), "content": [
+            {"type": "text", "text": result.get("output", "")}
+        ], "exit_code": result.get("exit_code")}
+    elif operation == "mcp_call":
         tool = task.get("tool")
         arguments = validate_readonly_call(tool, task.get("arguments", {}))
         result = await call_local_tool(endpoint, tool, arguments)
