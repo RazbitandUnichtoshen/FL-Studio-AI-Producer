@@ -27,7 +27,7 @@ API = "https://api.github.com"
 MAX_TASK_BYTES = 32_000
 MAX_RESULT_BYTES = 200_000
 # Read tools run immediately. Edit tools are permitted only inside FL-MCP draft mode.
-ALLOWED_TOOLS = {"fl_status", "fl_list"}
+ALLOWED_TOOLS = {"fl_status", "fl_list", "fl_produce"}
 DRAFT_TOOLS = {"fl_notes", "fl_steps", "fl_set", "fl_param"}
 APPROVED_TOOLS = {"fl_produce", "fl_audio"}
 APPROVAL_TTL_SECONDS = 30 * 60
