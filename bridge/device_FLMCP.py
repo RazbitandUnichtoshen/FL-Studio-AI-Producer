@@ -2614,22 +2614,25 @@ def _op_eq(r):
         )
     i = _idx(r["i"], 0, mixer.trackCount() - 2, "track")
     b = _idx(r["b"], 0, mixer.getEqBandCount() - 1, "band")
-    keys = [key for key in "fgw" if r.get(key) is not None]
+    freq = None if r.get("f") is None else _num(r["f"], 20, 20000, "frequency")
+    gain = None if r.get("g") is None else _num(r["g"], -24, 24, "gain")
+    width = None if r.get("w") is None else _num(r["w"], 0, 1, "bandwidth")
+    keys = [key for key, value in (("f", freq), ("g", gain), ("w", width)) if value is not None]
     if keys:
         # an undo level of its own, so a rollback knows this move came after the checkpoint
         _save_undo("FL MCP: eq %d" % i)
         _keep_eq(i, b, keys)
     out = {"b": b}
-    if r.get("f") is not None:
-        out["f"] = round(_eq_hz(i, b, _num(r["f"], 20, 20000, "frequency")), 1)
-    if r.get("g") is not None:
-        out["g"] = _db(_eq_db(i, b, _num(r["g"], -24, 24, "gain")))
-    if r.get("w") is not None:
-        mixer.setEqBandwidth(i, b, _num(r["w"], 0, 1, "bandwidth"))
+    if freq is not None:
+        out["f"] = round(_eq_hz(i, b, freq), 1)
+    if gain is not None:
+        out["g"] = _db(_eq_db(i, b, gain))
+    if width is not None:
+        mixer.setEqBandwidth(i, b, width)
     out["w"] = _r(mixer.getEqBandwidth(i, b))
-    if i == 0 and r.get("w") is not None:  # the master shows it in the next request
-        _late[("eq", 0, "w%d" % b)] = float(r["w"])
-        out["w"] = _r(float(r["w"]))
+    if i == 0 and width is not None:  # the master shows it in the next request
+        _late[("eq", 0, "w%d" % b)] = width
+        out["w"] = _r(width)
     return out
 
 
