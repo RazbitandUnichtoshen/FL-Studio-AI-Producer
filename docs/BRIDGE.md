@@ -176,3 +176,16 @@ The new unit tests execute the API-34 Browser and API-35 EQ guards with minimal 
 References:
 - Image-Line MIDI scripting manual: https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/midi_scripting.htm
 - FL Studio API stubs: https://github.com/IL-Group/FL-Studio-API-Stubs
+
+
+### API 30 argument-signature audit
+
+The follow-up call-site pass checked optional-argument positions as well as API introduction versions:
+
+- Channel Rack operations use grouped channel indexes. Calls to `getGridBit`, `setGridBit`, `getCurrentStepParam`, and `setStepParameterByIndex` omit the API-v33 `useGlobalIndex` argument. `selectedChannel(..., indexGlobal=True)` is a separate, older option (API 5), and `channelCount(globalCount=True)` dates to API 3.
+- Plugin operations pass grouped indexes and `useGlobalIndex=False`. The optional plugin flag was introduced in API 26, so the four-/five-/six-argument plugin calls used here are valid on API 30. `getPadInfo` and `getName` are also old enough (API 19 and 13 respectively).
+- `device.linkToLastTweaked(control, channel, globalLink, eventId)` is available since API 21. The follow-up `findEventID(controlId, flags)` call uses its documented two-argument form.
+- Mixer polarity, channel-swap, and effect-slot enable operations use their explicit value argument; these methods are available since API 19. Mixer volume/pan setters use their API-1 signatures.
+- `transport.setSongPos(position, SONGLENGTH_ABSTICKS)` uses the API-4 mode argument. `mixer.setCurrentTempo` is API 38 and is only called after a callable-feature check; API 30 falls back to `general.processRECEvent(REC_Tempo, ...)`.
+
+No unsupported optional-argument position was found in these call sites. CI run 118 passed after the import allowlist change. The remaining uncertainty is host-specific behavior, which requires the user's FL Studio 21.2.2 session; a static signature match cannot establish that the MIDI controller is loaded or that a particular plugin behaves correctly.
