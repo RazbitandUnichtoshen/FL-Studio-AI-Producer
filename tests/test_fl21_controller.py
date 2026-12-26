@@ -237,6 +237,18 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertEqual(len(calls[0].args), 3,
                          "FL Studio 21 getGridBit accepts grouped channel index and step only")
 
+    def test_newer_api_tempo_setter_does_not_fall_through_on_none_return(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_tr"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn("if callable(fn):", source)
+        self.assertIn("fn(float(bpm))", source)
+        self.assertIn("if not used_setter:", source)
+        self.assertNotIn("_try(fn, float(bpm))", source)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
