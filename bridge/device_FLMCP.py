@@ -678,6 +678,8 @@ def _r(x):
 
 
 def _idx(v, lo, hi, what):
+    if isinstance(v, bool) or (isinstance(v, float) and not v.is_integer()):
+        raise ValueError("%s must be a whole-number index" % what)
     v = int(v)
     if v < lo or v > hi:
         raise ValueError("%s %d out of range %d..%d" % (what, v, lo, hi))
