@@ -68,7 +68,7 @@ if (-not (Test-Path $ConfigPath)) {
 
 # Keep the token/config private to the current Windows account.
 $Identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-& icacls $AppDir /inheritance:r /grant:r "$($Identity):(F)" "$($Identity):(OI)(CI)F" | Out-Null
+& icacls $AppDir /inheritance:r /grant:r "$($Identity):F" "$($Identity):(OI)(CI)F" | Out-Null
 if ($LASTEXITCODE -ne 0) {
     throw "Could not restrict the FL Studio AI Producer config folder permissions. The GitHub token may be exposed; fix the folder ACL before continuing."
 }
