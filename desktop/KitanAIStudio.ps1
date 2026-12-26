@@ -61,7 +61,7 @@ function Refresh-UI {
 }
 $ui.Start.Add_Click({
     if (Get-Agent) { Refresh-UI; return }
-    try { $env:PYTHONUNBUFFERED="1"; $agent=Join-Path $AppDir "agent.py"; $args='run --python "'+$Runtime.python+'" --with "mcp>=2.3,<3" --directory "'+$AppDir+'" "'+$agent+'"'; $p=Start-Process -FilePath $Runtime.uv -ArgumentList $args -WorkingDirectory $AppDir -WindowStyle Hidden -PassThru -RedirectStandardOutput $OutLog -RedirectStandardError $ErrLog; Set-Content $PidFile $p.Id -Encoding ASCII; Start-Sleep -Milliseconds 400; Refresh-UI } catch { [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null }
+    try { $env:PYTHONUNBUFFERED="1"; $agent=Join-Path $AppDir "agent.py"; $agentArguments='run --python "'+$Runtime.python+'" --with "mcp>=2.3,<3" --directory "'+$AppDir+'" "'+$agent+'"'; $p=Start-Process -FilePath $Runtime.uv -ArgumentList $agentArguments -WorkingDirectory $AppDir -WindowStyle Hidden -PassThru -RedirectStandardOutput $OutLog -RedirectStandardError $ErrLog; Set-Content $PidFile $p.Id -Encoding ASCII; Start-Sleep -Milliseconds 400; Refresh-UI } catch { [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null }
 })
 $ui.Stop.Add_Click({
     $p=Get-Agent
