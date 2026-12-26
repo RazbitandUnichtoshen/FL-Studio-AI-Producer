@@ -284,6 +284,20 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn("fn(i, slot, float(val), midi.PIM_None)", source)
         self.assertNotIn("_try(fn, i, slot, float(val), midi.PIM_None)", source)
 
+    def test_midi_retry_deduplication_compares_exact_request_bytes(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_is_retry"
+        )
+        namespace = {"_last": {"request": (7, b'{"o":"status"}')}}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "retry_guard.py", "exec"), namespace)
+        is_retry = namespace["_is_retry"]
+        self.assertTrue(is_retry(7, b'{"o":"status"}'))
+        # A checksum collision must not cause a different operation to be dropped.
+        self.assertFalse(is_retry(7, b'{"o":"stop"}'))
+        self.assertFalse(is_retry(8, b'{"o":"status"}'))
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
