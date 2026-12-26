@@ -489,6 +489,20 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn('"truncated": truncated', source)
         self.assertNotIn('"truncated": len(rows) >= limit', source)
 
+    def test_steps_and_piano_roll_reject_fractional_pattern_or_channel_indexes(self):
+        tree = ast.parse(self.source)
+        functions = {
+            node.name: node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+        }
+        steps = ast.get_source_segment(self.source, functions["_op_steps"])
+        roll = ast.get_source_segment(self.source, functions["_op_roll"])
+        self.assertIn('_idx(p, 1, patterns.patternMax(), "pattern")', steps)
+        self.assertIn('_idx(r.get("c", -1), -1, channels.channelCount() - 1, "channel")', roll)
+        self.assertIn('_idx(p, 1, patterns.patternMax(), "pattern")', roll)
+        self.assertNotIn('int(r.get("p") or 0)', steps)
+        self.assertNotIn('int(r.get("c", -1))', roll)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
