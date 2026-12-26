@@ -16,8 +16,16 @@ class FLStudio21ControllerTests(unittest.TestCase):
                 imports.extend(alias.name.split(".")[0] for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module:
                 imports.append(node.module.split(".")[0])
-        self.assertNotIn("json", imports)
-        self.assertNotIn("os", imports)
+        allowed = {
+            "sys", "math", "zlib", "time",
+            "arrangement", "channels", "device", "general", "midi",
+            "mixer", "patterns", "playlist", "plugins", "transport", "ui",
+        }
+        self.assertLessEqual(
+            set(imports),
+            allowed,
+            msg="FL Studio 21's embedded interpreter does not provide a full standard library",
+        )
         compile(tree, "device_FLMCP.py", "exec")
 
     def test_controller_syntax_is_compatible_with_fl21_python39(self):
