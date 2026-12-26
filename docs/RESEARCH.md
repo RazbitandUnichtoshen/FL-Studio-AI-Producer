@@ -101,3 +101,11 @@ Sources: [Image-Line FL Studio scripting manual](https://www.image-line.com/fl-s
 ### FL 21 channel-solo correction
 
 A static signature audit found one concrete API-30 defect: `channels.soloChannel` is a toggle function with no state/value parameter. The prior setter passed a second positional value, which is not supported by the FL 21 signature. The setter now reads `channels.isChannelSolo` and calls `soloChannel(index)` only when the requested state differs. A regression test locks the one-argument signature. This is separate from `channels.muteChannel(index, value)`, which does accept a value argument.
+
+## FL Studio 21 / Mixer send compatibility (2026-12-26)
+
+- `mixer.setRouteTo(index, destIndex, value, updateUI=False)` has a three-argument signature on API 30; the optional `updateUI` argument is documented only from API 36. The FL21 controller must call the three-argument form and then `mixer.afterRoutingChanged()`.
+- `mixer.setRouteToLevel` and `mixer.getRouteToLevel` were introduced in API 36. On FL Studio 21 / API 30, send routing can be enabled or disabled, but send levels cannot be read or written through these APIs.
+- The controller now rejects a requested send-level write before changing routing when `setRouteToLevel` is unavailable. Send listings report `null` for unknown levels instead of inventing `1.0`.
+- `draft_call` now stops immediately if the request to enter FL draft mode returns an MCP error; it never sends the edit tool call after a failed draft-mode request.
+- Regression tests cover the API 30 route signature, API 36 send-level feature detection, unknown send-level readback, and failed draft-mode entry.
