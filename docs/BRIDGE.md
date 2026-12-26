@@ -82,6 +82,7 @@ Remote edits are limited to FL-MCP's staged draft queue. The bridge currently pe
 - `draft_review` — return FL-MCP's staged draft summary.
 - `draft_call` — stage one constrained edit using only `fl_notes`, `fl_steps`, `fl_set` or `fl_param`.
 - `draft_discard` — discard staged changes.
+- `draft_end` — turn off FL-MCP draft mode using the fixed `fl_transport action=draft value=0` command; it does not apply or discard edits.
 - `draft_apply` — apply the staged queue, but only after a one-time approval marker has been created locally on the Windows PC.
 
 Example: stage a mixer level change (no project edit is applied yet):
@@ -170,7 +171,7 @@ The agent deliberately does not expose arbitrary `fl_call`, shell, PowerShell, f
 ## Safety boundary
 
 - Read-only `mcp_call` tasks permit `fl_status`, `fl_list` and `fl_produce action=edit` without a plan (clip listing only).
-- Draft edits are limited to `fl_notes`, `fl_steps`, `fl_set` and `fl_param`. Separate locally approved calls are limited to the validated Playlist clip editor and offline audio chop; no arbitrary MCP calls, shell, PowerShell, Python or file-system commands.
+- Draft edits are limited to `fl_notes`, `fl_steps`, `fl_set` and `fl_param`. The separate `draft_end` queue operation can only send the fixed command to turn draft mode off; it cannot apply or discard changes. Separate locally approved calls are limited to the validated Playlist clip editor and offline audio chop; no arbitrary MCP calls, shell, PowerShell, Python or file-system commands.
 - `fl_notes` cannot remotely trigger immediate apply, clear the whole note queue or play a live preview.
 - FL-MCP draft mode holds supported edits until Apply. Its apply operation creates one undo checkpoint and stops on the first failure, leaving remaining edits staged.
 - Pending entries must match the exact `<queue_root>/tasks/pending/<task_id>.json` path. Task IDs, argument keys, list sizes and task/result byte sizes are bounded.
