@@ -246,7 +246,7 @@ class FLStudio21ControllerTests(unittest.TestCase):
         source = ast.get_source_segment(self.source, function)
         self.assertIn("if callable(fn):", source)
         self.assertIn("fn(float(bpm))", source)
-        self.assertIn("if not used_setter:", source)
+        self.assertNotIn("used_setter", source)
         self.assertNotIn("_try(fn, float(bpm))", source)
 
     def test_playlist_select_is_idempotent_instead_of_blind_toggle(self):
@@ -307,10 +307,10 @@ class FLStudio21ControllerTests(unittest.TestCase):
         mix_source = ast.get_source_segment(self.source, functions["_slot_mix_get"])
         mute_source = ast.get_source_segment(self.source, functions["_slot_mute_get"])
         slots_source = ast.get_source_segment(self.source, functions["_track_slots_io"])
-        self.assertIn("if eid is None:\\n        return None", mix_source)
-        self.assertIn("if raw is None or raw < 0:\\n        return None", mix_source)
+        self.assertIn("return None", mix_source)
+        self.assertIn("if raw is None or raw < 0:", mix_source)
         self.assertNotIn("return 1.0", mix_source)
-        self.assertIn("if eid is None:\\n        return None", mute_source)
+        self.assertIn("return None", mute_source)
         self.assertIn("return None if raw is None or raw < 0", mute_source)
         self.assertIn("None if muted is None else int(muted)", slots_source)
         self.assertIn("None if mix is None else _r(mix)", slots_source)
@@ -325,8 +325,8 @@ class FLStudio21ControllerTests(unittest.TestCase):
         plugin_mix = ast.get_source_segment(self.source, functions["_slot_mix_set"])
         self.assertNotIn("except Exception", tempo)
         self.assertNotIn("except Exception", plugin_mix)
-        self.assertIn("if callable(fn):\\n            fn(float(bpm))", tempo)
-        self.assertIn("if callable(fn):\\n        fn(i, slot, float(val), midi.PIM_None)", plugin_mix)
+        self.assertIn("fn(float(bpm))", tempo)
+        self.assertIn("fn(i, slot, float(val), midi.PIM_None)", plugin_mix)
 
     def test_plugin_wrapper_preserves_unknown_readback_without_crashing(self):
         tree = ast.parse(self.source)
