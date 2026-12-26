@@ -19,7 +19,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 <Border Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="0,0,7,0"><StackPanel><TextBlock Text="УПРАВЛЕНИЕ" FontSize="11" Foreground="#8E93A8" Margin="0,0,0,13"/>
 <Button x:Name="Start" Content="Запустить агента" Height="40" Background="#7657D6" Foreground="White" BorderThickness="0" Margin="0,0,0,8"/>
 <Button x:Name="Stop" Content="Остановить агента" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,16"/>
-<Button x:Name="ApproveDraft" Content="Подтвердить применение MIDI" Height="42" Background="#7657D6" Foreground="White" BorderThickness="0" Margin="0,0,0,12"/>
+<Button x:Name="ApproveDraft" Content="Проверить и применить черновик" Height="42" Background="#7657D6" Foreground="White" BorderThickness="0" Margin="0,0,0,12"/>
 <Button x:Name="Studio" Content="Открыть FL-MCP Studio" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
 <Button x:Name="Settings" Content="Настройки подключения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
 <Button x:Name="Folder" Content="Папка приложения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
@@ -148,33 +148,69 @@ function Submit-WindowsAction([string]$Action) {
     }
 }
 function Approve-MidiDraft {
-    $answer = [System.Windows.MessageBox]::Show(
-        "Применить подготовленную MIDI-мелодию в открытом проекте FL Studio?`n`nC4 → D#4 → G4 → F4`n`nFL-MCP применит черновик и создаст undo checkpoint. Это изменит текущий проект.",
-        "Kitan AI Studio — подтверждение MIDI", "YesNo", "Warning"
-    )
-    if ($answer -ne "Yes") { return }
     try {
         $cfg = Get-Content $Config -Raw | ConvertFrom-Json
         if (-not $cfg.github_token -or $cfg.github_token -like "PASTE_*") { throw "GitHub token is not configured." }
         if (-not (Get-Agent)) { throw "Сначала запусти локального агента." }
         if (-not (Test-Mcp)) { throw "FL-MCP недоступен. Открой FL Studio и FL-MCP Studio." }
-        $taskId = "kitan-midi-apply-" + [Guid]::NewGuid().ToString("N").Substring(0,12)
+
         $repo = [string]$cfg.repository
         $branch = [Uri]::EscapeDataString([string]$cfg.branch)
         $root = ([string]$cfg.queue_root).Trim("/")
+        $headers = @{ Authorization = "Bearer $($cfg.github_token)"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28"; "User-Agent" = "Kitan-AI-Studio" }
+        $base = "https://api.github.com/repos/$repo/contents/$root"
+
+        # Inspect the live FL-MCP draft first. Do not infer it from old tasks.
+        $reviewId = "kitan-draft-review-" + [Guid]::NewGuid().ToString("N").Substring(0,12)
+        $reviewTask = @{ schema_version=1; task_id=$reviewId; operation="draft_review" }
+        $reviewBytes = [Text.Encoding]::UTF8.GetBytes(($reviewTask | ConvertTo-Json -Compress))
+        $reviewBody = @{ message="Kitan AI Studio: inspect current draft"; content=[Convert]::ToBase64String($reviewBytes); branch=[string]$cfg.branch } | ConvertTo-Json -Compress
+        $reviewPath = ([Uri]::EscapeDataString("$root/tasks/pending/$reviewId.json") -replace "%2F","/")
+        Invoke-RestMethod -Method Put -Uri "https://api.github.com/repos/$repo/contents/$reviewPath" -Headers $headers -Body $reviewBody -ContentType "application/json" -TimeoutSec 15 | Out-Null
+        $ui.Footer.Text = "Проверяю текущий черновик FL-MCP…"
+        $reviewResult = $null
+        for ($i=0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 2
+            try { $reviewResult = Invoke-RestMethod -Method Get -Uri "$base/results/$reviewId.json?ref=$branch" -Headers $headers -TimeoutSec 5; break } catch {}
+        }
+        if (-not $reviewResult) { throw "FL-MCP не вернул проверку за 60 секунд. Ничего не применено." }
+        if ($reviewResult.status -ne "completed" -or $reviewResult.result.isError) { throw "Не удалось проверить черновик. Ничего не применено." }
+        $draft = ([string]$reviewResult.result.content[0].text) | ConvertFrom-Json
+        $staged = @($draft.pending)
+        if ($staged.Count -eq 0) { throw "В FL-MCP сейчас нет подготовленных изменений. Ничего не применено." }
+
+        $descriptions = @()
+        foreach ($item in $staged) {
+            $call = [string]$item.call
+            if ($call -match 'fl_steps\s+channel=(\d+)\s+grid=([^\s]+)') {
+                $channel = [int]$Matches[1]
+                $grid = [string]$Matches[2]
+                $channelName = switch ($channel) { 0 { "Kick" } 1 { "Clap" } 2 { "HiHat" } 3 { "Snare" } default { "Канал $channel" } }
+                $descriptions += "$channelName • шаги: $grid"
+            } else { $descriptions += $call }
+        }
+        $summary = ($descriptions -join [Environment]::NewLine)
+        $message = "FL-MCP проверил текущий черновик. Будут применены только эти изменения:" + [Environment]::NewLine + [Environment]::NewLine + $summary + [Environment]::NewLine + [Environment]::NewLine + "Операций: $($staged.Count)" + [Environment]::NewLine + [Environment]::NewLine + "Создать undo checkpoint и применить их в открытом проекте FL Studio?"
+        $answer = [System.Windows.MessageBox]::Show($message,"Kitan AI Studio — проверка черновика","YesNo","Warning")
+        if ($answer -ne "Yes") { $ui.Footer.Text = "Применение отменено пользователем"; return }
+
+        $taskId = "kitan-draft-apply-" + [Guid]::NewGuid().ToString("N").Substring(0,12)
         $task = @{ schema_version=1; task_id=$taskId; operation="draft_apply" }
         $bytes = [Text.Encoding]::UTF8.GetBytes(($task | ConvertTo-Json -Compress))
-        $body = @{ message="Kitan AI Studio: approve MIDI draft"; content=[Convert]::ToBase64String($bytes); branch=[string]$cfg.branch } | ConvertTo-Json -Compress
-        $headers = @{ Authorization="Bearer $($cfg.github_token)"; Accept="application/vnd.github+json"; "X-GitHub-Api-Version"="2022-11-28"; "User-Agent"="Kitan-AI-Studio" }
+        $body = @{ message="Kitan AI Studio: approve reviewed draft"; content=[Convert]::ToBase64String($bytes); branch=[string]$cfg.branch } | ConvertTo-Json -Compress
         $path = ([Uri]::EscapeDataString("$root/tasks/pending/$taskId.json") -replace "%2F","/")
         Invoke-RestMethod -Method Put -Uri "https://api.github.com/repos/$repo/contents/$path" -Headers $headers -Body $body -ContentType "application/json" -TimeoutSec 15 | Out-Null
+
         $agent = Join-Path $AppDir "agent.py"
         $approvalOutput = (& $Runtime.uv run --python $Runtime.python --with "mcp>=2.3,<3" --directory $AppDir $agent --approve $taskId 2>&1 | Out-String)
-        if ($LASTEXITCODE -ne 0) { throw "Локальное подтверждение не создано: $approvalOutput" }
+        if ($LASTEXITCODE -ne 0) { throw "Локальное подтверждение не создано: $approvalOutput. Без него задача не применится." }
         $ui.Footer.Text = "Подтверждение создано • ожидаю применение"
-        $ui.Log.AppendText([Environment]::NewLine + "[$(Get-Date -Format HH:mm:ss)] Локально подтверждено применение MIDI: $taskId")
-        [System.Windows.MessageBox]::Show("Подтверждение создано. Агент применит черновик в ближайший цикл опроса. Проверь результат в FL Studio.", "Kitan AI Studio") | Out-Null
-    } catch { [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null }
+        $ui.Log.AppendText([Environment]::NewLine + "[$(Get-Date -Format HH:mm:ss)] Подтверждён проверенный черновик: $taskId; операций: $($staged.Count)")
+        [System.Windows.MessageBox]::Show("Проверенный черновик отправлен агенту. В FL Studio применятся только показанные выше изменения. Результат появится в журнале.","Kitan AI Studio") | Out-Null
+    } catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null
+        $ui.Footer.Text = "Применение не запущено: ошибка проверки"
+    }
 }
 $ui.ApproveDraft.Add_Click({ Approve-MidiDraft })
 $ui.PcCheck.Add_Click({ Submit-WindowsAction "system_status" })
