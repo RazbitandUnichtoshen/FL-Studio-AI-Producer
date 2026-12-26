@@ -506,7 +506,7 @@ class ApprovedAudioAndPlaylistTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             validate_approved_call("fl_audio", {**args, "action": "render"})
 
-    def test_approved_call_consumes_local_approval_before_edit(self):
+    async def test_approved_call_consumes_local_approval_before_edit(self):
         from unittest.mock import AsyncMock, patch
         from bridge.agent import run_task
 
