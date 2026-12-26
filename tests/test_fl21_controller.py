@@ -197,9 +197,9 @@ class FLStudio21ControllerTests(unittest.TestCase):
             if isinstance(node, ast.FunctionDef) and node.name == "_op_clip"
         )
         source = ast.get_source_segment(self.source, function)
-        self.assertIn('if sel_set is None:', source)
+        self.assertIn('if source_bars is not None and sel_set is None:', source)
         self.assertIn('requires FL Studio 24.2+ (API v38+)', source)
-        self.assertLess(source.index('if sel_set is None:'), source.index('sel_set('))
+        self.assertLess(source.index('if source_bars is not None and sel_set is None:'), source.index('sel_set('))
 
     def test_embedded_json_codec_round_trip(self):
         start = self.source.index("_JSON_ESCAPE_MAP = {")
@@ -352,10 +352,10 @@ class FLStudio21ControllerTests(unittest.TestCase):
 
     def test_plugin_parameter_unit_aliases_normalize_to_same_dimension(self):
         tree = ast.parse(self.source)
-        function = next(
-            node for node in tree.body
-            if isinstance(node, ast.FunctionDef) and node.name == "_target"
-        )
+        functions = {
+            node.name: node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+        }
         units = {
             "khz": ("hz", 1000.0),
             "hz": ("hz", 1.0),
@@ -365,8 +365,12 @@ class FLStudio21ControllerTests(unittest.TestCase):
             "semitones": ("st", 1.0),
             "st": ("st", 1.0),
         }
-        namespace = {"_UNITS": units}
-        exec(compile(ast.Module(body=[function], type_ignores=[]), "target_units.py", "exec"), namespace)
+        namespace = {
+            "_UNITS": units,
+            "_UNIT_KEYS": sorted(units, key=len, reverse=True),
+        }
+        selected = [functions[name] for name in ("_scan_number", "_infinite", "_parse_text", "_target")]
+        exec(compile(ast.Module(body=selected, type_ignores=[]), "target_units.py", "exec"), namespace)
         target = namespace["_target"]
         self.assertEqual(target(2, "khz"), (2000.0, "hz"))
         self.assertEqual(target("2 kHz", "khz"), (2000.0, "hz"))
