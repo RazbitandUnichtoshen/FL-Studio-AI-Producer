@@ -3,5 +3,6 @@
   "repository": "RazbitandUnichtoshen/ChatGPT-Archive",
   "branch": "main",
   "queue_root": "music-agent-queue",
-  "mcp_endpoint": "http://127.0.0.1:8765/mcp"
+  "mcp_endpoint": "http://127.0.0.1:8765/mcp",
+  "allow_remote_powershell": false
 }
