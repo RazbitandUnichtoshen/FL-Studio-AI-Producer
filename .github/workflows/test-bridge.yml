@@ -22,7 +22,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          $files = @("install-windows.ps1", "bridge/Install-FLController.ps1", "desktop/KitanAIStudio.ps1")
+          $files = @("install-windows.ps1", "update-agent.ps1", "bridge/Install-FLController.ps1", "desktop/KitanAIStudio.ps1")
           foreach ($file in $files) {
             $tokens = $null
             $parseErrors = $null
