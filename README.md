@@ -11,7 +11,7 @@ The bridge now supports read-only inspection plus staged edits through FL-MCP dr
 ## Architecture
 
 - **FL-MCP:** existing local FL Studio controller and MCP server; we do not reinvent its DAW protocol.
-- **Local bridge:** Windows agent polls the task queue and talks to FL-MCP at `127.0.0.1:8765/mcp`.
+- **Local bridge:** Windows agent polls the task queue, talks to FL-MCP at `127.0.0.1:8765/mcp`, and exposes a strict allow-list of assistant-operated desktop actions (status checks, logs, opening the app folder and FL-MCP Studio).
 - **Private queue:** tasks and results live in `RazbitandUnichtoshen/ChatGPT-Archive`.
 - **This repository:** public source code, docs and installer.
 - **Transport:** outbound GitHub HTTPS polling. GitHub Actions and self-hosted runners are not required.
@@ -32,7 +32,7 @@ The bridge now supports read-only inspection plus staged edits through FL-MCP dr
 - No paid API or plugin required for the initial prototype.
 - The bootstrap uses `uv`-managed Python 3.12 stored under `%LOCALAPPDATA%` (outside roaming/OneDrive AppData where possible); system Python is not required. The MCP client SDK pin matches the upstream FL-MCP dependency range (`mcp>=2.3,<3`).
 - Do not upload complete projects/audio by default.
-- Never execute arbitrary shell commands or code from GitHub tasks.
+- Never execute arbitrary shell commands or code from GitHub tasks. Desktop actions are named and allow-listed; project writes still require local approval.
 - Write operations must be staged in FL-MCP draft mode; Apply requires a local one-time approval and uses FL-MCP's undo checkpoint/rollback.
 
 ## Documentation
