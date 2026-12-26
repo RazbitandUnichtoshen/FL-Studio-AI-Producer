@@ -122,3 +122,9 @@ The local approval command must be run on the Windows PC after reviewing the dra
 ## Credentials and privacy
 
 The GitHub token is stored locally in the user's AppData folder, not in this repository. Use a fine-grained token scoped only to the private archive with Contents read/write access. Revoke it if the PC is shared or compromised. Do not upload complete projects or audio by default.
+
+### FL Studio 21 mixer routing limits
+
+On FL Studio 21 (MIDI controller API v30), mixer sends can be switched on/off, but send levels cannot be set or read with the controller API: `setRouteToLevel` and `getRouteToLevel` require API v36. The bridge rejects level writes on older versions before changing the route and reports unreadable levels as `null`. Routing uses the API-30 three-argument `setRouteTo` call followed by `afterRoutingChanged()`.
+
+Draft edits are sent only after FL Studio confirms that draft mode was entered successfully. If draft-mode entry returns an MCP error, the edit call is not sent.
