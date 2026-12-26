@@ -41,15 +41,19 @@ function Get-Agent {
     Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
     return $null
 }
+function Get-Endpoint {
+    try { $cfg=Get-Content $Config -Raw | ConvertFrom-Json; if ($cfg.mcp_endpoint) { return [string]$cfg.mcp_endpoint } } catch {}
+    return [string]$Runtime.mcp_endpoint
+}
 function Test-Mcp {
-    try { $u=[Uri]$Runtime.mcp_endpoint; $c=New-Object Net.Sockets.TcpClient; $a=$c.BeginConnect($u.Host,$u.Port,$null,$null); $ok=$a.AsyncWaitHandle.WaitOne(250); if ($ok -and $c.Connected) { $c.EndConnect($a); $c.Close(); return $true }; $c.Close() } catch {}
+    try { $u=[Uri](Get-Endpoint); $c=New-Object Net.Sockets.TcpClient; $a=$c.BeginConnect($u.Host,$u.Port,$null,$null); $ok=$a.AsyncWaitHandle.WaitOne(250); if ($ok -and $c.Connected) { $c.EndConnect($a); $c.Close(); return $true }; $c.Close() } catch {}
     return $false
 }
 function Refresh-UI {
     $p=Get-Agent
     if ($p) { $ui.AgentStatus.Text="Работает • PID $($p.ProcessId)"; $ui.Start.IsEnabled=$false; $ui.Stop.IsEnabled=$true } else { $ui.AgentStatus.Text="Остановлен"; $ui.Start.IsEnabled=$true; $ui.Stop.IsEnabled=$false }
     if (Test-Mcp) { $ui.McpStatus.Text="Подключён" } else { $ui.McpStatus.Text="Не найден" }
-    $ui.Endpoint.Text=$Runtime.mcp_endpoint
+    $ui.Endpoint.Text=Get-Endpoint
     $lines=@()
     foreach ($f in @($OutLog,$ErrLog)) { if (Test-Path $f) { $lines+=Get-Content $f -Tail 100 -ErrorAction SilentlyContinue } }
     $ui.Log.Text=$lines -join [Environment]::NewLine
