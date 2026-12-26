@@ -565,6 +565,17 @@ class FLStudio21ControllerTests(unittest.TestCase):
         source = ast.get_source_segment(self.source, function)
         self.assertIn('"ch": _try(channels.selectedChannel, True, 0, True)', source)
 
+    def test_project_load_clears_cached_midi_retry_response(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_project_loaded"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn('_last["request"] = None', source)
+        self.assertIn('_last["body"] = b""', source)
+        self.assertIn('_last["full"] = b""', source)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
