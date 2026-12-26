@@ -94,6 +94,38 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertTrue(all(len(node.args) == 5 for node in writes),
                          "API 30 setStepParameterByIndex uses five arguments; no global-index flag")
 
+    def test_api30_mixer_peaks_and_midi_cc_forwarding_signatures(self):
+        tree = ast.parse(self.source)
+        peaks = [
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "mixer"
+            and node.func.attr == "getTrackPeaks"
+        ]
+        self.assertTrue(peaks)
+        self.assertTrue(all(len(node.args) == 2 for node in peaks),
+                        "API 30 getTrackPeaks requires track index and mode")
+        modes = {
+            node.args[1].value for node in peaks
+            if isinstance(node.args[1], ast.Constant)
+        }
+        self.assertEqual(modes, {2},
+                         "The combined peak read uses mode 2; L/R reads use loop modes 0 and 1")
+
+        forwarding = [
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "device"
+            and node.func.attr == "forwardMIDICC"
+        ]
+        self.assertEqual(len(forwarding), 1)
+        self.assertEqual(len(forwarding[0].args), 2,
+                         "API 30 forwardMIDICC accepts message and mode")
+
     def test_no_api_v33_global_channel_flags_remain(self):
         tree = ast.parse(self.source)
         global_flag_positions = {
