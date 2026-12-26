@@ -2139,7 +2139,13 @@ def _set_wrapper(i, slot, glob, key, item):
             raise ValueError("give value (0-1) or real ('50%%') for fl:mix")
         _slot_mix_set(i, slot, val)
         got = _slot_mix_get(i, slot)
-        return [-1, "fl:mix", _r(got), "%d%%" % round(got * 100), 1]
+        return [
+            -1,
+            "fl:mix",
+            None if got is None else _r(got),
+            "Unknown" if got is None else "%d%%" % round(got * 100),
+            1,
+        ]
     if key == "fl:mute":
         mute = _parse_toggle(
             item,
@@ -2148,7 +2154,13 @@ def _set_wrapper(i, slot, glob, key, item):
         )
         _slot_mute_set(i, slot, mute)
         got = _slot_mute_get(i, slot)
-        return [-2, "fl:mute", 1.0 if got else 0.0, "Muted" if got else "Active", 1]
+        return [
+            -2,
+            "fl:mute",
+            None if got is None else (1.0 if got else 0.0),
+            "Unknown" if got is None else ("Muted" if got else "Active"),
+            1,
+        ]
     if key == "fl:slots":
         enable = _parse_toggle(
             item,
