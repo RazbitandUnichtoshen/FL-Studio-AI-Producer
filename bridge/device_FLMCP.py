@@ -306,6 +306,9 @@ class _JsonParser(object):
                 self._index = index + 1
                 return "".join(chunks)
             if char != "\\":
+                if ord(char) < 0x20:
+                    self._index = index
+                    self.error("Invalid control character")
                 chunks.append(char)
                 index += 1
                 continue
@@ -500,13 +503,17 @@ def _on_midi(event):
         return
     # the channel is the low nibble of status; some FL builds report it in midiChan instead
     ch = (st & 0x0F) or (getattr(event, "midiChan", 0) & 0x0F)
+    cc = event.data1
+    # Consume only our four framing CCs. Other controllers on the configured MIDI
+    # channel must continue through FL Studio's normal MIDI mapping.
+    if cc not in (_BEGIN, _DATA, _SUM_A, _SUM_B):
+        return
     if ch == _OUT:
         event.handled = True
         return
     if ch != _IN:
         return
     event.handled = True
-    cc = event.data1
     v = event.data2
     if cc == _BEGIN:
         _rx["fid"] = v
