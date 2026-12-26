@@ -31,6 +31,19 @@ class TaskValidationTests(unittest.TestCase):
         self.assertFalse(get_result_is_error(SimpleNamespace(is_error=False)))
         self.assertFalse(get_result_is_error(SimpleNamespace()))
 
+    def test_task_ids_must_be_strings(self):
+        for value in (None, 1, True, ["job-01"]):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    safe_task_id(value)
+
+    def test_branch_names_are_url_encoded(self):
+        from bridge.agent import encoded_ref
+
+        self.assertEqual(encoded_ref("main"), "main")
+        self.assertEqual(encoded_ref("feature/music-agent"), "feature%2Fmusic-agent")
+        self.assertEqual(encoded_ref("branch&other=1"), "branch%26other%3D1")
+
     def test_accepts_safe_task_id(self):
         self.assertEqual(safe_task_id("list-channels_01"), "list-channels_01")
 
