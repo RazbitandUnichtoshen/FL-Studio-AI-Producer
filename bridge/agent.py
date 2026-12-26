@@ -377,6 +377,7 @@ async def run_task(
             "get_agent_logs": "agent_logs",
             "python_version": "python_version",
             "open_app_folder": "open_app_folder",
+            "open_audio_exports": "open_audio_exports",
             "open_flmcp_studio": "open_flmcp_studio",
         }
         button = task.get("button")
