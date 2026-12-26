@@ -151,3 +151,30 @@ A SysEx-only bridge (such as the separate Zierax implementation) is not wire-com
 **Do not update the upstream FL-MCP controller in isolation.** Re-running `fl-mcp onboard --install-midi`, `fl-mcp install`, or reinstalling/upgrading the pinned package can overwrite the FL21 compatibility fork with the upstream controller. After any such operation, rerun this repository's `bridge/Install-FLController.ps1` and reload the controller in FL Studio.
 
 The API-30 static audit now includes a guard for `ui.toggleBrowserNode` (introduced in API v34). Browser navigation and focused-node caption lookup are available before API 30. The current controller test suite passes in CI, but this is still not a substitute for a live round-trip and operation-by-operation test on FL Studio 21.2.2.
+
+### API 30 method-floor audit
+
+The API 30 pass was checked against the FL Studio API stub signatures and the current Image-Line MIDI scripting manual, not just against whether a function name exists in newer examples.
+
+Methods used by the bridge that were introduced after the early API baseline but are still available on API 30 include:
+
+- `device.linkToLastTweaked`: API 21.
+- Browser navigation and tab navigation: API 22.
+- `patterns.isPatternDefault`: API 23.
+- `mixer.focusEditor`: API 25 (not required by the core request/response path).
+- `ui.getStepEditMode`: API 28 (not required by the core request/response path).
+- `channels.getChannelType`: API 19; channel plugin lookups use grouped indexes.
+- `plugins.getPadInfo`: API 19; the API-26 global-index option is passed as `False`.
+
+The following are deliberately unavailable on API 30 and must stay feature-detected or rejected before any mutation:
+
+- `ui.toggleBrowserNode`: API 34.
+- Built-in mixer EQ accessors/setters: API 35.
+- Mixer send-level accessors/setters: API 36.
+- `arrangement.selectionSet`: API 38; it is not used by the built-in bridge operations.
+
+The new unit tests execute the API-34 Browser and API-35 EQ guards with minimal API-30-like module objects. They verify that the bridge returns a clear unsupported-version error rather than leaking an `AttributeError`. This remains a static/unit-test audit: only a live FL Studio 21.2.2 session can verify the embedded module surface and real host behavior.
+
+References:
+- Image-Line MIDI scripting manual: https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/midi_scripting.htm
+- FL Studio API stubs: https://github.com/IL-Group/FL-Studio-API-Stubs
