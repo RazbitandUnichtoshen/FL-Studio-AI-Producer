@@ -32,6 +32,30 @@ APPROVAL_TTL_SECONDS = 30 * 60
 APPROVAL_DIR = APP_DIR / "approvals"
 
 
+def acquire_agent_lock():
+    """Keep two local agent processes from executing the same pending task concurrently."""
+    APP_DIR.mkdir(parents=True, exist_ok=True)
+    handle = (APP_DIR / "agent.lock").open("a+b")
+    handle.seek(0, os.SEEK_END)
+    if handle.tell() == 0:
+        handle.write(b"\\0")
+        handle.flush()
+    handle.seek(0)
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (OSError, BlockingIOError):
+        handle.close()
+        raise SystemExit("Another FL Studio AI Producer agent is already running.")
+    return handle
+
+
 def load_config() -> dict[str, Any]:
     if not CONFIG_PATH.exists():
         raise SystemExit(
@@ -497,6 +521,7 @@ def main() -> None:
             "Use RazbitandUnichtoshen/ChatGPT-Archive."
         )
     print(f"FL Studio AI Producer bridge; repo={repo}; branch={branch}")
+    agent_lock = acquire_agent_lock()  # keep the handle alive for the lifetime of the poller
     while True:
         try:
             entries = github(
