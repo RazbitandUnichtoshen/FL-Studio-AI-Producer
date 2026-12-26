@@ -468,6 +468,15 @@ class FLStudio21ControllerTests(unittest.TestCase):
         first_write_at = source.index("plugins.setParamValue(", enum_at)
         self.assertLess(checkpoint_at, first_write_at)
 
+    def test_project_summary_includes_playlist_tracks(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_summary"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn('for kind in ("channels", "mixer", "patterns", "playlist", "plugins"):', source)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
