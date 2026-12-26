@@ -2066,8 +2066,12 @@ def _slot_mix_get(i, slot):
 
 def _slot_mix_set(i, slot, val):
     fn = getattr(mixer, "setPluginMixLevel", None)
-    if fn is not None and _try(fn, i, slot, float(val), midi.PIM_None) is not None:
-        return
+    if callable(fn):
+        try:
+            fn(i, slot, float(val), midi.PIM_None)
+            return
+        except Exception:
+            pass
     eid = _plug_eid(i, slot, _REC_PLUG_MIX)
     if eid is None:
         raise ValueError("cannot address mixer slot mix")
