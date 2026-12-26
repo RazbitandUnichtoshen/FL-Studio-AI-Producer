@@ -766,5 +766,46 @@ class FLStudio21ControllerTests(unittest.TestCase):
         # API 30 supports (index, value); the optional inGroup arg is API 33.
         self.assertEqual(len(calls[0].args), 2)
 
+    def test_midi_handler_does_not_swallow_unrelated_cc_messages(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_on_midi"
+        )
+        namespace = {
+            "_OUT": 15, "_IN": 14,
+            "_BEGIN": 102, "_DATA": 103, "_SUM_A": 104, "_SUM_B": 105,
+            "_rx": {"fid": -1, "buf": bytearray(), "sa": -1},
+        }
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "midi_handler.py", "exec"), namespace)
+
+        class Event(object):
+            status = 0xBE
+            midiChan = 14
+            data1 = 7
+            data2 = 99
+            handled = False
+
+        event = Event()
+        namespace["_on_midi"](event)
+        self.assertFalse(event.handled, "unrelated CCs must remain available to FL MIDI mapping")
+
+        event = Event()
+        event.data1 = 102
+        namespace["_on_midi"](event)
+        self.assertTrue(event.handled, "our protocol CCs must still be consumed")
+
+    def test_json_parser_rejects_unescaped_control_characters(self):
+        tree = ast.parse(self.source)
+        parser = next(
+            node for node in tree.body
+            if isinstance(node, ast.ClassDef) and node.name == "_JsonParser"
+        )
+        namespace = {"ValueError": ValueError, "int": int, "float": float, "chr": chr}
+        exec(compile(ast.Module(body=[parser], type_ignores=[]), "json_parser.py", "exec"), namespace)
+        with self.assertRaisesRegex(ValueError, "Invalid control character"):
+            namespace["_JsonParser"]('"bad\\nline"'.replace("\\n", "\n")).parse()
+
+
 if __name__ == "__main__":
     unittest.main()
