@@ -116,6 +116,24 @@ A second pass found and corrected four additional edge cases:
 
 - Step rollback called `channels.getGridBit` with the API-v33 `useGlobalIndex=True` argument. FL Studio 21/API 30 only accepts the grouped channel index and step here; the extra argument was removed.
 - Playlist-track selection is a toggle in the FL API. The setter now reads `playlist.isTrackSelected` and toggles only when the requested state differs, so setting `select=true` no longer deselects an already-selected track.
-- `mixer.setCurrentTempo` (API 38) and `mixer.setPluginMixLevel` (API 37) return no value on success. The previous fallback logic mistook that normal `None` return for failure and could issue a second write through REC events. Both paths now treat a non-raising call as success and use the fallback only when the API is absent or raises.
+- `mixer.setCurrentTempo` (API 38) and `mixer.setPluginMixLevel` (API 37) return no value on success. The previous fallback logic mistook that normal `None` return for failure and could issue a second write through REC events. Both paths now treat a non-raising call as success and use the fallback only when the newer API is absent; exceptions are surfaced rather than followed by a potentially duplicate write.
 
 Regression tests cover all four cases. These are source-level and CI checks; they do not replace a live test in the user's FL Studio 21.2.2 session.
+
+### Additional static pass (2026-12-26)
+
+The broader controller/queue pass found and fixed these additional issues:
+
+- MIDI retry de-duplication previously trusted only two short checksums plus the frame ID. Different requests can collide, so the controller now compares the exact request bytes before reusing a cached response.
+- Plugin effect-slot mix/mute readback previously guessed 100% / Active when the controller could not read the value. Unknown values now remain null/Unknown, including after a successful write whose readback is unavailable.
+- Parameter units such as kHz/Hz, sec/ms, and semitones/st are normalized to their canonical dimension before comparing with the plugin's displayed unit.
+- Parameter value search now attempts to restore the original value if a later sampling/bisection write fails.
+- Plugin enum inspection temporarily writes parameter values; it is no longer classified as read-only and now creates an undo checkpoint before the sweep.
+- Clip copy/duplicate/paste validates every destination before opening or editing the Playlist. Marker insertion validates the complete marker list before adding the first marker. Batch operations preflight the list shape and operation names before executing any sub-operation.
+- Fractional and boolean values are rejected for integer indexes. Pattern, piano-roll, plugin-parameter and preset pagination indexes now use the same strict validator.
+- Piano Roll compares selected channels in grouped-index space, matching the target index used by the Channel Rack.
+- Project summaries now include Playlist tracks and only mark a section truncated when an additional row actually exists.
+- A temporary GitHub failure while checking for an already-published result now leaves the pending task untouched. A per-user process lock prevents two local pollers from concurrently executing the same queue.
+- The Windows installer now pins FL-MCP to reviewed commit fc76f5b6bb1c9c0f4cc1833585c585b909c1489a (0.7.1) instead of installing a moving main branch, and stops if the private AppData ACL cannot be applied.
+
+These fixes have source-level regression coverage. They do not prove live FL Studio behavior; the user's FL Studio 21.2.2 / API 30 session still needs a read-only smoke test before any edit test.
