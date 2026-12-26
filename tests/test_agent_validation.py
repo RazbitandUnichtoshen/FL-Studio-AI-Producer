@@ -13,6 +13,7 @@ from bridge.agent import (
     get_tool_input_schema,
     local_approval_is_valid,
     safe_task_id,
+    validate_approved_call,
     validate_draft_call,
     validate_pending_path,
     validate_readonly_call,
@@ -461,3 +462,69 @@ class RemoteUIButtonTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(task=task):
                 with self.assertRaises(ValueError):
                     await run_task(task, "http://127.0.0.1:8765/mcp")
+
+
+
+class ApprovedAudioAndPlaylistTests(unittest.TestCase):
+    def test_read_only_playlist_clip_listing_is_allowed(self):
+        self.assertEqual(validate_readonly_call("fl_produce", {"action": "edit"}), {"action": "edit"})
+        with self.assertRaises(ValueError):
+            validate_readonly_call("fl_produce", {"action": "edit", "plan": "[]"})
+
+    def test_playlist_clip_move_split_and_trim_are_validated(self):
+        args = {
+            "action": "edit",
+            "plan": json.dumps([
+                {"op": "split", "clip": 1, "at": 8},
+                {"op": "move", "clip": 2, "at": 12, "track": 4},
+                {"op": "trim", "clip": 3, "start": 0, "length": 2},
+            ]),
+        }
+        validated = validate_approved_call("fl_produce", args)
+        self.assertEqual(len(json.loads(validated["plan"])), 3)
+
+    def test_playlist_clip_edits_reject_unknown_ops_and_fields(self):
+        for plan in (
+            [{"op": "shell", "command": "no"}],
+            [{"op": "move", "clip": 1, "at": 4, "python": "no"}],
+            [{"op": "remove", "clip": -1}],
+            [{"op": "place", "pattern": 1, "at": 0, "length": 4}],
+        ):
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                validate_approved_call("fl_produce", {"action": "edit", "plan": json.dumps(plan)})
+
+    def test_audio_chop_is_non_destructive_and_bounded(self):
+        args = {
+            "action": "chop",
+            "path": "C:\\\\Users\\\\Test\\\\Recording.wav",
+            "ops": "slice grid=1/8; order 0 0 3 2r",
+            "bpm": 89,
+        }
+        self.assertEqual(validate_approved_call("fl_audio", args), args)
+        with self.assertRaises(ValueError):
+            validate_approved_call("fl_audio", {**args, "out_dir": "C:\\\\"})
+        with self.assertRaises(ValueError):
+            validate_approved_call("fl_audio", {**args, "action": "render"})
+
+    def test_approved_call_consumes_local_approval_before_edit(self):
+        from unittest.mock import AsyncMock, patch
+        from bridge.agent import run_task
+
+        success = {"isError": False, "content": [{"type": "text", "text": "edited"}]}
+        task = {
+            "task_id": "approved-playlist-edit",
+            "schema_version": 1,
+            "operation": "approved_call",
+            "tool": "fl_produce",
+            "arguments": {
+                "action": "edit",
+                "plan": '[{"op":"split","clip":1,"at":8}]',
+            },
+        }
+        with patch("bridge.agent.consume_local_approval") as approval, patch(
+            "bridge.agent.call_local_tool", new=AsyncMock(return_value=success)
+        ) as call:
+            result = await run_task(task, "http://127.0.0.1:8765/mcp", approval_required=True, approval_hash="hash")
+        approval.assert_called_once_with("approved-playlist-edit", "hash")
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(call.await_args.args[1], "fl_produce")
