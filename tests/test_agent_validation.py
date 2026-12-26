@@ -37,6 +37,15 @@ class TaskValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     safe_task_id(value)
 
+    def test_installer_uses_valid_icacls_permissions_and_fails_closed(self):
+        installer = Path(__file__).parents[1] / "install-windows.ps1"
+        source = installer.read_text(encoding="utf-8")
+        self.assertIn('"$($Identity):F"', source)
+        self.assertIn('"$($Identity):(OI)(CI)F"', source)
+        self.assertNotIn('"$($Identity):(F)"', source)
+        self.assertIn("if ($LASTEXITCODE -ne 0)", source)
+        self.assertIn("The GitHub token may be exposed", source)
+
     def test_agent_checks_private_repository_before_approval_or_polling(self):
         from bridge.agent import main
         source = Path(__import__("bridge.agent", fromlist=["main"]).__file__).read_text(encoding="utf-8")
