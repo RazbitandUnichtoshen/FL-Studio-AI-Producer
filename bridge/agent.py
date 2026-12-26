@@ -393,6 +393,26 @@ async def run_task(
         tool = task.get("tool")
         arguments = validate_readonly_call(tool, task.get("arguments", {}))
         result = await call_local_tool(endpoint, tool, arguments)
+    elif operation == "audio_export":
+        if set(task) - {"schema_version", "task_id", "operation"}:
+            raise ValueError("audio_export accepts only task_id, schema_version and operation.")
+        # Render the last saved FLP into a task-specific folder. No project edits are made.
+        export_dir = APP_DIR / "audio_exports" / task_id
+        export_dir.mkdir(parents=True, exist_ok=True)
+        tool = "fl_audio"
+        result = await call_local_tool(
+            endpoint,
+            tool,
+            {
+                "action": "render",
+                "fmt": "wav",
+                "split_mixer": True,
+                "out_dir": str(export_dir),
+            },
+        )
+        result["content"] = list(result.get("content", [])) + [
+            {"type": "text", "text": f"Export folder: {export_dir}"}
+        ]
     elif operation in {"draft_begin", "draft_review", "draft_discard"}:
         action = {
             "draft_begin": {"action": "draft", "value": 1},
