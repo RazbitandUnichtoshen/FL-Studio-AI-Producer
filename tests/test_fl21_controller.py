@@ -398,6 +398,22 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertLess(source.index("for ticks, name in prepared:"), source.index("arrangement.addAutoTimeMarker"))
         self.assertIn("len(markers) > 64", source)
 
+    def test_integer_index_helper_rejects_fractional_and_boolean_values(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_idx"
+        )
+        namespace = {}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "index_guard.py", "exec"), namespace)
+        idx = namespace["_idx"]
+        self.assertEqual(idx(2, 0, 10, "index"), 2)
+        self.assertEqual(idx(2.0, 0, 10, "index"), 2)
+        for value in (True, False, 1.5, -0.5):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    idx(value, 0, 10, "index")
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
