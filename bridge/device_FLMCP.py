@@ -1710,7 +1710,6 @@ def _op_tr(r):
     elif a == "tempo":
         bpm = _num(v, 10, 522, "tempo")
         fn = getattr(mixer, "setCurrentTempo", None)
-        used_setter = False
         if callable(fn):
             fn(float(bpm))
         else:
