@@ -2896,7 +2896,10 @@ def _op_browser(r):
         way = {"left": midi.FPT_Left, "right": midi.FPT_Right}.get(r.get("d"), 0)
         return {"tab": ui.navigateBrowserTabs(way)}
     if b == "toggle":
-        ui.toggleBrowserNode(int(r.get("v", -1)))
+        toggle_node = getattr(ui, "toggleBrowserNode", None)
+        if not callable(toggle_node):
+            raise ValueError("Browser folder toggling requires FL Studio API v34+.")
+        toggle_node(_idx(r.get("v", -1), -1, 100000, "browser_node"))
         return {"item": _browser_item()}
     if b == "select":
         # A plugin's context menu opens and stays open: its first entry (Send to selected
