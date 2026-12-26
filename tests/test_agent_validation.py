@@ -301,3 +301,74 @@ class WindowsActionTests(unittest.TestCase):
             run.return_value = SimpleNamespace(returncode=0, stdout="x" * 30000, stderr="")
             result = _run(["fixed-tool"])
         self.assertLessEqual(len(result["output"]), 16000)
+
+
+class RemotePowerShellTests(unittest.IsolatedAsyncioTestCase):
+    async def test_remote_powershell_is_disabled_by_default(self):
+        from bridge.agent import run_task
+
+        task = {
+            "task_id": "ps-disabled",
+            "schema_version": 1,
+            "operation": "powershell",
+            "script": "Get-Date",
+        }
+        with self.assertRaises(PermissionError):
+            await run_task(task, "http://127.0.0.1:8765/mcp")
+
+    async def test_remote_powershell_requires_explicit_opt_in(self):
+        from unittest.mock import patch
+        from bridge.agent import run_task
+
+        task = {
+            "task_id": "ps-enabled",
+            "schema_version": 1,
+            "operation": "powershell",
+            "script": "Get-Date",
+            "timeout_seconds": 10,
+        }
+        expected = {"exit_code": 0, "timed_out": False, "output": "ok"}
+        with patch("bridge.windows_control.run_powershell_script", return_value=expected) as run:
+            result = await run_task(
+                task, "http://127.0.0.1:8765/mcp",
+                remote_powershell_enabled=True, github_token="test-token",
+            )
+        self.assertEqual(result["status"], "completed")
+        run.assert_called_once_with("Get-Date", 10, "test-token")
+
+    async def test_remote_powershell_rejects_unexpected_task_fields(self):
+        from bridge.agent import run_task
+
+        task = {
+            "task_id": "ps-extra",
+            "schema_version": 1,
+            "operation": "powershell",
+            "script": "Get-Date",
+            "apply": True,
+        }
+        with self.assertRaisesRegex(ValueError, "only task_id"):
+            await run_task(
+                task, "http://127.0.0.1:8765/mcp",
+                remote_powershell_enabled=True,
+            )
+
+    async def test_remote_powershell_reports_nonzero_exit_as_error(self):
+        from unittest.mock import patch
+        from bridge.agent import run_task
+
+        task = {
+            "task_id": "ps-error",
+            "schema_version": 1,
+            "operation": "powershell",
+            "script": "throw 'test'",
+        }
+        with patch("bridge.windows_control.run_powershell_script", return_value={
+            "exit_code": 1, "timed_out": False, "output": "test",
+        }):
+            result = await run_task(
+                task, "http://127.0.0.1:8765/mcp",
+                remote_powershell_enabled=True,
+            )
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["result"]["exit_code"], 1)
+
