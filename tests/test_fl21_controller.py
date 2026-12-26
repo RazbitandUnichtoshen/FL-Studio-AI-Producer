@@ -20,6 +20,12 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertNotIn("os", imports)
         compile(tree, "device_FLMCP.py", "exec")
 
+    def test_controller_syntax_is_compatible_with_fl21_python39(self):
+        try:
+            ast.parse(self.source, feature_version=(3, 9))
+        except SyntaxError as exc:
+            self.fail(f"Controller uses syntax newer than FL Studio 21's Python 3.9: {exc}")
+
     def test_channel_listing_uses_fl21_grouped_api(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
