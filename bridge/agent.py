@@ -10,6 +10,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import ntpath
 import os
 import re
 import sys
@@ -358,7 +359,7 @@ def validate_approved_call(tool: Any, args: Any) -> dict[str, Any]:
     if not isinstance(path, str) or not path.strip() or len(path) > 2048:
         raise ValueError("fl_audio chop needs a local audio file path.")
     source = Path(path).expanduser()
-    if not source.is_absolute() or source.suffix.lower() not in {".wav", ".mp3", ".flac", ".ogg", ".aiff", ".aif"}:
+    if not (source.is_absolute() or ntpath.isabs(path)) or source.suffix.lower() not in {".wav", ".mp3", ".flac", ".ogg", ".aiff", ".aif"}:
         raise ValueError("Audio chop path must be an absolute path to a supported audio file.")
     recipe = args.get("ops")
     if not isinstance(recipe, str) or not recipe.strip() or len(recipe) > 4000:
