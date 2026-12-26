@@ -134,3 +134,20 @@ Draft edits are sent only after FL Studio confirms that draft mode was entered s
 Every published task result includes the SHA-256 hash of the exact pending JSON. If publishing succeeded but deleting the pending file failed, the next poll recognizes the matching result and acknowledges the pending entry without repeating the FL Studio operation. A changed task body produces a different hash and is not mistaken for a completed task.
 
 This closes the retry window after result publication. The controller also compares exact MIDI request bytes, not just short frame checksums, before treating a frame as a retry. It cannot provide exactly-once execution if the agent or PC crashes after FL Studio performs an edit but before the result is published; that gap is inherent because FL Studio edits and GitHub publication are not one transaction.
+
+### FL Studio 21 transport compatibility findings
+
+The selected upstream dependency is pinned to commit `fc76f5b6bb1c9c0f4cc1833585c585b909c1489a` (0.7.1). Its server-side `src/fl_mcp/bridge.py` and this repository's bundled controller use the same wire contract:
+
+- Protocol `1`, controller revision `11`.
+- Request/response channels `14/15` (MIDI channels 15/16 in FL's UI).
+- CC framing `102/103/104/105` with the same modulo-127 Fletcher-style checksum.
+- The server's maximum request is 16,384 bytes; the FL21 controller accepts up to 20,000 incoming bytes and caps a MIDI response at 8,192 bytes.
+
+The controller fork deliberately disables file transport because FL Studio 21's embedded Python may not provide `json` or `os`, and some builds deny file reads as well as writes. Large reads must therefore be paginated; a response over the controller's 8 KiB limit is rejected rather than silently truncated.
+
+A SysEx-only bridge (such as the separate Zierax implementation) is not wire-compatible with this CC server. Replacing only the controller would break the connection. A SysEx migration would require porting and testing both ends, including framing, request IDs, retries, checksums, and MIDI port behavior. It is not justified for the current setup unless CC transport proves insufficient in a live FL21 session.
+
+**Do not update the upstream FL-MCP controller in isolation.** Re-running `fl-mcp onboard --install-midi`, `fl-mcp install`, or reinstalling/upgrading the pinned package can overwrite the FL21 compatibility fork with the upstream controller. After any such operation, rerun this repository's `bridge/Install-FLController.ps1` and reload the controller in FL Studio.
+
+The API-30 static audit now includes a guard for `ui.toggleBrowserNode` (introduced in API v34). Browser navigation and focused-node caption lookup are available before API 30. The current controller test suite passes in CI, but this is still not a substitute for a live round-trip and operation-by-operation test on FL Studio 21.2.2.
