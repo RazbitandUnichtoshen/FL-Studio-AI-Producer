@@ -161,12 +161,10 @@ Methods used by the bridge that were introduced after the early API baseline but
 - `device.linkToLastTweaked`: API 21.
 - Browser navigation and tab navigation: API 22.
 - `patterns.isPatternDefault`: API 23.
-- `mixer.focusEditor`: API 25 (not required by the core request/response path).
-- `ui.getStepEditMode`: API 28 (not required by the core request/response path).
 - `channels.getChannelType`: API 19; channel plugin lookups use grouped indexes.
 - `plugins.getPadInfo`: API 19; the API-26 global-index option is passed as `False`.
 
-The following are deliberately unavailable on API 30 and must stay feature-detected or rejected before any mutation:
+Other later additions such as `mixer.focusEditor` (API 25) and `ui.getStepEditMode` (API 28) are available on API 30 but are not required by the current core bridge operations. The following are deliberately unavailable on API 30 and must stay feature-detected or rejected before any mutation:
 
 - `ui.toggleBrowserNode`: API 34.
 - Built-in mixer EQ accessors/setters: API 35.
