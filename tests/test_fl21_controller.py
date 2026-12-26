@@ -682,5 +682,44 @@ class FLStudio21ControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Built-in mixer EQ is not exposed"):
             namespace["_op_eq"]({"i": 0})
 
+
+    def test_api30_plugin_calls_use_grouped_indexes_not_api26_global_mode(self):
+        tree = ast.parse(self.source)
+        global_flag_positions = {
+            "isValid": 2,
+            "getPluginName": 3,
+            "getParamCount": 2,
+            "getParamName": 3,
+            "getParamValue": 3,
+            "setParamValue": 5,
+            "getParamValueString": 3,
+            "getPadInfo": 4,
+            "getPresetCount": 2,
+            "nextPreset": 2,
+            "prevPreset": 2,
+            "getName": 4,
+        }
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                continue
+            if not isinstance(node.func.value, ast.Name) or node.func.value.id != "plugins":
+                continue
+            position = global_flag_positions.get(node.func.attr)
+            if position is None or len(node.args) <= position:
+                continue  # omitted flag defaults to False on API 30
+            flag = node.args[position]
+            self.assertFalse(
+                isinstance(flag, ast.Constant) and flag.value is True,
+                msg=f"plugins.{node.func.attr} must not use API-26 global channel indexes on FL Studio 21",
+            )
+
+        plug_ref = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_plug_ref"
+        )
+        source = ast.get_source_segment(self.source, plug_ref)
+        self.assertIn("slot, glob = -1, False", source)
+        self.assertIn('slot, glob = _idx(r["s"], 0, slots - 1, "slot"), False', source)
+
 if __name__ == "__main__":
     unittest.main()
