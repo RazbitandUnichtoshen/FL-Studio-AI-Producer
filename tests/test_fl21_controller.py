@@ -838,7 +838,19 @@ class FLStudio21ControllerTests(unittest.TestCase):
             node for node in tree.body
             if isinstance(node, ast.ClassDef) and node.name == "_JsonError"
         )
-        namespace = {"ValueError": ValueError, "int": int, "float": float, "chr": chr}
+        namespace = {
+            "ValueError": ValueError, "int": int, "float": float, "chr": chr,
+            "_JSON_UNESCAPE_MAP": {
+    '"': '"',
+    "\\": "\\",
+    "/": "/",
+    "b": "\b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+},
+        }
         exec(compile(ast.Module(body=[error, parser], type_ignores=[]), "json_parser.py", "exec"), namespace)
         with self.assertRaisesRegex(ValueError, "Invalid control character"):
             namespace["_JsonParser"]('"bad\\nline"'.replace("\\n", "\n")).parse()
