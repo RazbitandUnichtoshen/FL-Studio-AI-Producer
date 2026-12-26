@@ -250,7 +250,7 @@ def validate_project_template(value: Any) -> str:
         not isinstance(value, str)
         or not value.strip()
         or len(value) > 2048
-        or "\\x00" in value
+        or "\x00" in value
         or not (Path(value).is_absolute() or ntpath.isabs(value))
         or Path(value).suffix.lower() != ".flp"
     ):
