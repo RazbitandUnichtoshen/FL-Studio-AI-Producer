@@ -184,5 +184,41 @@ class PublishedResultIdempotencyTests(unittest.TestCase):
         with patch("bridge.agent.github", return_value={"content": payload}):
             self.assertFalse(existing_result_matches("owner/repo", "main", "token", "queue/results/job.json", "new-hash"))
 
+class QueueRetrySafetyTests(unittest.TestCase):
+    def test_transient_result_lookup_failure_keeps_task_pending(self):
+        from unittest.mock import patch
+        from bridge.agent import process_one
+
+        task = {
+            "task_id": "job-01",
+            "schema_version": 1,
+            "operation": "mcp_call",
+            "tool": "fl_status",
+            "arguments": {},
+        }
+        raw = {
+            "content": base64.b64encode(json.dumps(task).encode("utf-8")).decode("ascii"),
+            "sha": "pending-sha",
+        }
+        cfg = {
+            "github_token": "test-token",
+            "repository": "owner/private-queue",
+            "branch": "main",
+            "queue_root": "music-agent-queue",
+        }
+        entry = {
+            "name": "job-01.json",
+            "path": "music-agent-queue/tasks/pending/job-01.json",
+            "size": len(json.dumps(task).encode("utf-8")),
+        }
+        with patch("bridge.agent.github", side_effect=[raw, RuntimeError("GitHub API 502: temporary outage")]) as request, \\
+             patch("bridge.agent.run_task") as run_task, \\
+             patch("bridge.agent.publish_result") as publish:
+            with self.assertRaisesRegex(RuntimeError, "502"):
+                process_one(cfg, entry)
+        self.assertEqual(request.call_count, 2)
+        run_task.assert_not_called()
+        publish.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
