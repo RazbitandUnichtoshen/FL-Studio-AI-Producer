@@ -37,6 +37,19 @@ class TaskValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     safe_task_id(value)
 
+    def test_agent_checks_private_repository_before_approval_or_polling(self):
+        from bridge.agent import main
+        source = Path(__import__("bridge.agent", fromlist=["main"]).__file__).read_text(encoding="utf-8")
+        metadata_check = source.index('metadata = github("GET", f"/repos/{repo}", token)')
+        approval_branch = source.index("if args.approve:")
+        self.assertLess(metadata_check, approval_branch)
+        self.assertIn('if not metadata.get("private", False):', source)
+
+    def test_all_github_content_refs_use_encoded_branch(self):
+        source = Path(__import__("bridge.agent", fromlist=["main"]).__file__).read_text(encoding="utf-8")
+        self.assertNotIn("?ref={branch}", source)
+        self.assertGreaterEqual(source.count("?ref={encoded_ref(branch)}"), 5)
+
     def test_branch_names_are_url_encoded(self):
         from bridge.agent import encoded_ref
 
