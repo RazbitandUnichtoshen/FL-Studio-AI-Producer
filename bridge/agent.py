@@ -28,6 +28,7 @@ MAX_RESULT_BYTES = 200_000
 # Read tools run immediately. Edit tools are permitted only inside FL-MCP draft mode.
 ALLOWED_TOOLS = {"fl_status", "fl_list"}
 DRAFT_TOOLS = {"fl_notes", "fl_steps", "fl_set", "fl_param"}
+APPROVED_TOOLS = {"fl_produce", "fl_audio"}
 APPROVAL_TTL_SECONDS = 30 * 60
 APPROVAL_DIR = APP_DIR / "approvals"
 
@@ -276,7 +277,97 @@ def validate_readonly_call(tool: Any, args: Any) -> dict[str, Any]:
             raise ValueError("include_unused must be a boolean.")
         return args
 
+    if tool == "fl_produce":
+        # Listing Playlist clips is read-only only when no edit plan is supplied.
+        if set(args) != {"action"} or args.get("action") != "edit":
+            raise ValueError("Read-only fl_produce calls may only use action=edit without a plan.")
+        return args
+
     raise ValueError("Unsupported read-only tool.")
+
+
+def validate_approved_call(tool: Any, args: Any) -> dict[str, Any]:
+    """Allow only backed-up Playlist clip edits or non-destructive offline audio chops."""
+    if tool not in APPROVED_TOOLS:
+        raise ValueError(f"Tool is not permitted for locally approved calls: {tool!r}.")
+    if not isinstance(args, dict):
+        raise ValueError("arguments must be a JSON object.")
+
+    if tool == "fl_produce":
+        if set(args) != {"action", "plan"} or args.get("action") != "edit":
+            raise ValueError("Approved fl_produce calls may only edit Playlist clips with action=edit and a JSON plan.")
+        raw = args.get("plan")
+        if not isinstance(raw, str) or len(raw) > 16_000 or raw.lstrip()[:1] not in ("[", "{"):
+            raise ValueError("Playlist edit plan must be an inline JSON list of clip operations.")
+        try:
+            ops = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid Playlist edit JSON: {exc.msg}.") from None
+        if isinstance(ops, dict):
+            ops = [ops]
+        if not isinstance(ops, list) or not ops or len(ops) > 100:
+            raise ValueError("Playlist edit plan must contain 1 to 100 operations.")
+        fields = {
+            "move": {"clip", "at", "track"},
+            "trim": {"clip", "start", "length"},
+            "split": {"clip", "at"},
+            "mute": {"clip", "on"},
+            "remove": {"clip"},
+            "copy": {"clip", "at", "track"},
+            "place": {"pattern", "at", "length", "track"},
+        }
+        for number, op in enumerate(ops, 1):
+            if not isinstance(op, dict) or op.get("op") not in fields:
+                raise ValueError(f"Playlist operation {number} must be one of: {', '.join(fields)}.")
+            if set(op) - (fields[op["op"]] | {"op"}):
+                raise ValueError(f"Playlist operation {number} has unsupported fields.")
+            if op["op"] in {"move", "trim", "split", "mute", "remove", "copy"}:
+                clip = op.get("clip")
+                if isinstance(clip, bool) or not isinstance(clip, int) or not 1 <= clip <= 1_000_000:
+                    raise ValueError(f"Playlist operation {number} needs a positive clip number.")
+            if op["op"] == "place":
+                pattern = op.get("pattern")
+                if isinstance(pattern, bool) or not isinstance(pattern, int) or not 0 <= pattern <= 999:
+                    raise ValueError(f"Playlist operation {number} needs a valid pattern index.")
+            if "track" in op and (
+                isinstance(op["track"], bool) or not isinstance(op["track"], int) or not 1 <= op["track"] <= 500
+            ):
+                raise ValueError(f"Playlist operation {number} track must be 1 to 500.")
+            if "on" in op and not isinstance(op["on"], bool):
+                raise ValueError(f"Playlist operation {number} mute.on must be boolean.")
+            for key in ("at", "start", "length"):
+                if key in op:
+                    value = op[key]
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not abs(value) <= 100_000:
+                        raise ValueError(f"Playlist operation {number} {key} must be a finite number within 100000 beats.")
+                    if key == "length" and value <= 0:
+                        raise ValueError(f"Playlist operation {number} length must be positive.")
+            if op["op"] == "trim" and "length" not in op:
+                raise ValueError(f"Playlist operation {number} trim needs length.")
+            if op["op"] in {"move", "split", "copy"} and "at" not in op:
+                raise ValueError(f"Playlist operation {number} {op['op']} needs at.")
+            if op["op"] == "place" and not {"at", "length", "track"} <= set(op):
+                raise ValueError(f"Playlist operation {number} place needs at, length and track.")
+        args["plan"] = json.dumps(ops, ensure_ascii=False, separators=(",", ":"))
+        return args
+
+    allowed = {"action", "path", "ops", "bpm"}
+    if set(args) - allowed or args.get("action") != "chop":
+        raise ValueError("Approved fl_audio calls may only use action=chop with path, ops and optional bpm.")
+    path = args.get("path")
+    if not isinstance(path, str) or not path.strip() or len(path) > 2048:
+        raise ValueError("fl_audio chop needs a local audio file path.")
+    source = Path(path).expanduser()
+    if not source.is_absolute() or source.suffix.lower() not in {".wav", ".mp3", ".flac", ".ogg", ".aiff", ".aif"}:
+        raise ValueError("Audio chop path must be an absolute path to a supported audio file.")
+    recipe = args.get("ops")
+    if not isinstance(recipe, str) or not recipe.strip() or len(recipe) > 4000:
+        raise ValueError("Audio chop needs a recipe of at most 4000 characters.")
+    if "bpm" in args:
+        bpm = args["bpm"]
+        if isinstance(bpm, bool) or not isinstance(bpm, (int, float)) or not 40 <= bpm <= 220:
+            raise ValueError("Audio chop BPM must be between 40 and 220.")
+    return args
 
 
 async def call_local_tool(
@@ -450,8 +541,14 @@ async def run_task(
             consume_local_approval(task_id, approval_hash)
         result = await call_local_tool(endpoint, "fl_transport", {"action": "apply"})
         tool = "fl_transport"
+    elif operation == "approved_call":
+        tool = task.get("tool")
+        arguments = validate_approved_call(tool, task.get("arguments", {}))
+        if approval_required:
+            consume_local_approval(task_id, approval_hash)
+        result = await call_local_tool(endpoint, tool, arguments)
     else:
-        raise ValueError("Unsupported operation. Use ui_action, windows_action, mcp_call, draft_begin, draft_review, draft_call, draft_discard or draft_apply.")
+        raise ValueError("Unsupported operation. Use ui_action, windows_action, mcp_call, approved_call, draft_begin, draft_review, draft_call, draft_discard or draft_apply.")
 
     return {
         "schema_version": 1,
@@ -574,7 +671,7 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
             return
 
         try:
-            if task.get("operation") == "draft_apply" and not local_approval_is_valid(task_id, task_hash):
+            if task.get("operation") in {"draft_apply", "approved_call"} and not local_approval_is_valid(task_id, task_hash):
                 print(f"{task_id}: waiting for local approval; task remains pending")
                 return
             result = asyncio.run(
@@ -616,7 +713,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Poll GitHub for safe FL-MCP tasks.")
     parser.add_argument("--once", action="store_true", help="poll once and exit")
     parser.add_argument("--interval", type=int, default=20, help="poll interval in seconds")
-    parser.add_argument("--approve", metavar="TASK_ID", help="create a one-time local approval for a draft_apply task")
+    parser.add_argument("--approve", metavar="TASK_ID", help="create a one-time local approval for a draft_apply or approved_call task")
     args = parser.parse_args()
     cfg = load_config()
     repo, branch, token = cfg["repository"], cfg["branch"], cfg["github_token"]
@@ -634,8 +731,10 @@ def main() -> None:
         if len(task_bytes) > MAX_TASK_BYTES:
             raise SystemExit("Refusing to approve an oversized task.")
         task = json.loads(task_bytes.decode("utf-8"))
-        if task.get("task_id") != task_id or task.get("operation") != "draft_apply":
-            raise SystemExit("The pending task does not match this ID or is not a draft_apply task.")
+        if task.get("task_id") != task_id or task.get("operation") not in {"draft_apply", "approved_call"}:
+            raise SystemExit("The pending task does not match this ID or is not a locally approvable task.")
+        if task.get("operation") == "approved_call":
+            validate_approved_call(task.get("tool"), task.get("arguments", {}))
         create_local_approval(task_id, hashlib.sha256(task_bytes).hexdigest())
         return
     print(f"FL Studio AI Producer bridge; repo={repo}; branch={branch}")
