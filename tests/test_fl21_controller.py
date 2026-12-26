@@ -556,6 +556,15 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn('_idx(r.get("eid") if r.get("eid") is not None else 2147483647, 0, 2147483647, "event_id")', source)
         self.assertNotIn('int(r.get("eid"))', source)
 
+    def test_ui_form_uses_no_selection_sentinel(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_ui"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn('"ch": _try(channels.selectedChannel, True, 0, True)', source)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
