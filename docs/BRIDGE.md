@@ -184,6 +184,7 @@ The follow-up call-site pass checked optional-argument positions as well as API 
 
 - Channel Rack operations use grouped channel indexes. Calls to `getGridBit`, `setGridBit`, `getCurrentStepParam`, and `setStepParameterByIndex` omit the API-v33 `useGlobalIndex` argument. `selectedChannel(..., indexGlobal=True)` is a separate, older option (API 5), and `channelCount(globalCount=True)` dates to API 3.
 - `channels.getChannelVolume(index, mode)` accepts its second `mode` argument on API 30 (API 14); `False` returns normalized volume and `True` returns dB. The controller's two-argument reads are valid and do not pass the API-v33 `useGlobalIndex` option.
+- Playlist mute uses `playlist.muteTrack(index, value)`. Its optional third `inGroup` argument was added in API 33, and the controller does not pass it.
 - Plugin operations pass grouped indexes and `useGlobalIndex=False`. The optional plugin flag was introduced in API 26, so the four-/five-/six-argument plugin calls used here are valid on API 30. `getPadInfo` and `getName` are also old enough (API 19 and 13 respectively).
 - `device.linkToLastTweaked(control, channel, globalLink, eventId)` is available since API 21. The follow-up `findEventID(controlId, flags)` call uses its documented two-argument form.
 - Mixer polarity, channel-swap, and effect-slot enable operations use their explicit value argument; these methods are available since API 19. Mixer volume/pan setters use their API-1 signatures.
