@@ -323,6 +323,23 @@ async def run_task(
     }
 
 
+def existing_result_matches(repo: str, branch: str, token: str, result_path: str, task_hash: str) -> bool:
+    """Return true only when a published result proves this exact task already ran."""
+    try:
+        existing = github(
+            "GET", f"/repos/{repo}/contents/{encoded_path(result_path)}?ref={branch}", token
+        )
+    except RuntimeError as exc:
+        if " 404:" in str(exc):
+            return False
+        raise
+    try:
+        content = base64.b64decode(existing["content"], validate=False)
+        result = json.loads(content.decode("utf-8"))
+    except (KeyError, ValueError, UnicodeDecodeError, TypeError):
+        return False
+    return isinstance(result, dict) and result.get("task_hash") == task_hash
+
 def publish_result(repo: str, branch: str, token: str, result_path: str, content: str) -> None:
     try:
         existing = github(
@@ -363,6 +380,22 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
         if safe_task_id(task.get("task_id")) != task_id:
             raise ValueError("task_id must match the pending filename.")
         task_hash = hashlib.sha256(task_bytes).hexdigest()
+        result_path = f"{cfg['queue_root']}/results/{task_id}.json"
+        if existing_result_matches(repo, branch, token, result_path, task_hash):
+            # The result was published but the pending-file DELETE failed last time.
+            # Acknowledge it now without repeating the FL Studio side effect.
+            github(
+                "DELETE",
+                f"/repos/{repo}/contents/{encoded_path(path)}",
+                token,
+                {
+                    "message": f"bridge: acknowledge already completed {task_id}",
+                    "sha": raw["sha"],
+                    "branch": branch,
+                },
+            )
+            print(f"{task_id}: already completed; pending entry acknowledged without re-running")
+            return
         if task.get("operation") == "draft_apply" and not local_approval_is_valid(task_id, task_hash):
             print(f"{task_id}: waiting for local approval; task remains pending")
             return
@@ -374,6 +407,7 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
                 approval_hash=task_hash,
             )
         )
+        result["task_hash"] = task_hash
         result_content = json.dumps(result, ensure_ascii=False, indent=2)
     except Exception as exc:
         def explain_error(error: BaseException, depth: int = 0) -> str:
@@ -391,6 +425,7 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
             {
                 "schema_version": 1,
                 "task_id": task_id,
+                "task_hash": task_hash,
                 "status": "error",
                 "error": explain_error(exc)[:5000],
             },
@@ -403,6 +438,7 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
             {
                 "schema_version": 1,
                 "task_id": task_id,
+                "task_hash": task_hash,
                 "status": "error",
                 "error": "Result exceeded the 200 KB safety limit; narrow the request.",
             },
@@ -410,8 +446,6 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
             indent=2,
         )
 
-    queue_root = cfg["queue_root"]
-    result_path = f"{queue_root}/results/{task_id}.json"
     publish_result(repo, branch, token, result_path, result_content)
 
     # Acknowledge only after the result is safely published.
