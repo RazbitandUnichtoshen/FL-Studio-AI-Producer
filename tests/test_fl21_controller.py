@@ -76,7 +76,8 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertEqual(len(references), 1)
         reader = next(
             node for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and node.func is ast.Name(id="_try")
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name) and node.func.id == "_try"
             and node.args and node.args[0] is references[0]
         )
         self.assertEqual(len(reader.args), 4,
