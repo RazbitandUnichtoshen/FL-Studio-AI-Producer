@@ -372,3 +372,34 @@ class RemotePowerShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "error")
         self.assertEqual(result["result"]["exit_code"], 1)
 
+
+
+class RemoteUIButtonTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ui_button_actions_are_allowlisted_and_mapped(self):
+        from unittest.mock import patch
+        from bridge.agent import run_task
+
+        task = {
+            "task_id": "ui-button-01",
+            "schema_version": 1,
+            "operation": "ui_action",
+            "button": "check_flstudio",
+        }
+        with patch("bridge.windows_control.run_windows_action", return_value={
+            "exit_code": 0, "output": "FL64 running",
+        }) as action:
+            result = await run_task(task, "http://127.0.0.1:8765/mcp")
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["tool"], "ui_button:check_flstudio")
+        action.assert_called_once_with("flstudio_process")
+
+    async def test_ui_button_rejects_unknown_button_and_extra_fields(self):
+        from bridge.agent import run_task
+
+        for task in (
+            {"task_id": "ui-button-02", "schema_version": 1, "operation": "ui_action", "button": "delete_project"},
+            {"task_id": "ui-button-03", "schema_version": 1, "operation": "ui_action", "button": "check_flstudio", "script": "unsafe"},
+        ):
+            with self.subTest(task=task):
+                with self.assertRaises(ValueError):
+                    await run_task(task, "http://127.0.0.1:8765/mcp")
