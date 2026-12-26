@@ -2309,6 +2309,8 @@ def _plug_io(i, slot, glob):
             for c in range(channels.channelCount())
             if _try(channels.getTargetFxTrack, c) == i
         ][:32]
+        slot_muted = _slot_mute_get(i, slot)
+        slot_mix = _slot_mix_get(i, slot)
         in_trks = []
         for s in range(n_trk):
             if s != i and _try(mixer.getRouteSendActive, s, i):
@@ -2322,8 +2324,8 @@ def _plug_io(i, slot, glob):
                 "track": i,
                 "track_name": mixer.getTrackName(i),
                 "slot": slot,
-                "muted": _slot_mute_get(i, slot),
-                "mix": None if _slot_mix_get(i, slot) is None else _r(_slot_mix_get(i, slot)),
+                "muted": slot_muted,
+                "mix": None if slot_mix is None else _r(slot_mix),
                 "track_slots_enabled": _try(mixer.isTrackSlotsEnabled, i),
                 "automation_enabled": _try(mixer.isTrackAutomationEnabled, i, slot),
                 "in_channels": in_chans,
