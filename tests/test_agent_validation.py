@@ -340,6 +340,8 @@ class AgentSingletonTests(unittest.TestCase):
             validate_approved_call("fl_ui", {"action": "key", "keys": "ENTER"})
         with self.assertRaises(ValueError):
             validate_approved_call("fl_ui", {"action": "load", "query": "Pitcher", "index": 0})
+        with self.assertRaises(ValueError):
+            validate_approved_call("fl_ui", {"action": "load", "query": ["Pitcher"], "index": 1})
 
     def test_approved_vocal_chain_is_fixed_to_insert_one(self):
         args = {"action": "chain", "track": 1, "role": "lead", "apply": True}
@@ -348,6 +350,8 @@ class AgentSingletonTests(unittest.TestCase):
             validate_approved_call("fl_mix", {"action": "fix", "apply": True})
         with self.assertRaises(ValueError):
             validate_approved_call("fl_mix", {"action": "chain", "track": 0, "role": "lead", "apply": True})
+        with self.assertRaises(ValueError):
+            validate_approved_call("fl_mix", {"action": "chain", "track": True, "role": "lead", "apply": True})
 
 if __name__ == "__main__":
     unittest.main()
