@@ -34,9 +34,11 @@ The upstream README documents `fl-mcp app`, `fl-mcp app --native`, the local HTT
 - Private queue: `RazbitandUnichtoshen/ChatGPT-Archive`; source repo can remain public.
 - No GitHub Actions runner or inbound router port is required.
 - Windows bootstrap uses uv-managed Python 3.12 and upstream `fl-mcp[audio]`.
-- Read-only calls are limited to `fl_status` and `fl_list`; staged edits are limited to `fl_notes`, `fl_steps`, `fl_set` and `fl_param`.
+- Read-only calls include `fl_status`, `fl_list` and `fl_produce action=edit` without a plan (Playlist clip listing only).
+- Staged edits are limited to `fl_notes`, `fl_steps`, `fl_set` and `fl_param`.
+- Separate `approved_call` operations are limited to validated `fl_produce action=edit` clip plans and `fl_audio action=chop`; arbitrary MCP tools remain blocked.
 - Pending queue paths are checked against the exact configured pending directory before download.
-- `draft_apply` requires a one-time local approval marker and uses FL-MCP's checkpoint. The full approval-to-apply workflow and live FL Studio compatibility remain unverified on the user's PC.
+- `draft_apply` uses FL-MCP's checkpoint; Playlist edits use FL-MCP's backup, verification and reload path. Both require a one-time local approval marker. Bridge unit tests pass in GitHub Actions; live operation and API-30 compatibility still require verification in the user's FL Studio 21.2.2 session.
 
 ## FL Studio 21 / API 30 compatibility
 
