@@ -381,7 +381,7 @@ def existing_result_matches(repo: str, branch: str, token: str, result_path: str
 def publish_result(repo: str, branch: str, token: str, result_path: str, content: str) -> None:
     try:
         existing = github(
-            "GET", f"/repos/{repo}/contents/{encoded_path(result_path)}?ref={branch}", token
+            "GET", f"/repos/{repo}/contents/{encoded_path(result_path)}?ref={encoded_ref(branch)}", token
         )
         result_sha = existing["sha"]
     except RuntimeError as exc:
@@ -446,7 +446,7 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
     if entry.get("size", MAX_TASK_BYTES + 1) > MAX_TASK_BYTES:
         print(f"Skip oversized task: {name}")
         return
-    raw = github("GET", f"/repos/{repo}/contents/{encoded_path(path)}?ref={branch}", token)
+    raw = github("GET", f"/repos/{repo}/contents/{encoded_path(path)}?ref={encoded_ref(branch)}", token)
     task_bytes = base64.b64decode(raw["content"], validate=False)
     if len(task_bytes) > MAX_TASK_BYTES:
         print(f"Skip oversized task: {name}")
@@ -516,10 +516,16 @@ def main() -> None:
     args = parser.parse_args()
     cfg = load_config()
     repo, branch, token = cfg["repository"], cfg["branch"], cfg["github_token"]
+    metadata = github("GET", f"/repos/{repo}", token)
+    if not metadata.get("private", False):
+        raise SystemExit(
+            "Safety stop: the task queue repository must be private. "
+            "Use RazbitandUnichtoshen/ChatGPT-Archive."
+        )
     if args.approve:
         task_id = safe_task_id(args.approve)
         pending_path = f"{cfg['queue_root']}/tasks/pending/{task_id}.json"
-        raw = github("GET", f"/repos/{repo}/contents/{encoded_path(pending_path)}?ref={branch}", token)
+        raw = github("GET", f"/repos/{repo}/contents/{encoded_path(pending_path)}?ref={encoded_ref(branch)}", token)
         task_bytes = base64.b64decode(raw["content"], validate=False)
         if len(task_bytes) > MAX_TASK_BYTES:
             raise SystemExit("Refusing to approve an oversized task.")
@@ -528,19 +534,13 @@ def main() -> None:
             raise SystemExit("The pending task does not match this ID or is not a draft_apply task.")
         create_local_approval(task_id, hashlib.sha256(task_bytes).hexdigest())
         return
-    metadata = github("GET", f"/repos/{repo}", token)
-    if not metadata.get("private", False):
-        raise SystemExit(
-            "Safety stop: the task queue repository must be private. "
-            "Use RazbitandUnichtoshen/ChatGPT-Archive."
-        )
     print(f"FL Studio AI Producer bridge; repo={repo}; branch={branch}")
     agent_lock = acquire_agent_lock()  # keep the handle alive for the lifetime of the poller
     while True:
         try:
             entries = github(
                 "GET",
-                f"/repos/{repo}/contents/{encoded_path(cfg['queue_root'])}/tasks/pending?ref={branch}",
+                f"/repos/{repo}/contents/{encoded_path(cfg['queue_root'])}/tasks/pending?ref={encoded_ref(branch)}",
                 token,
             )
             if isinstance(entries, list):
