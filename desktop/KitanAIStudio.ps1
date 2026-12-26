@@ -22,7 +22,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 <Button x:Name="Studio" Content="Открыть FL-MCP Studio" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
 <Button x:Name="Settings" Content="Настройки подключения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
 <Button x:Name="Folder" Content="Папка приложения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
-<Button x:Name="Refresh" Content="Обновить статус" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/><TextBlock Text="УДАЛЁННАЯ ДИАГНОСТИКА" FontSize="10" Foreground="#8E93A8" Margin="0,10,0,7"/><Button x:Name="PcCheck" Content="Проверить Windows" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,6"/><Button x:Name="FlCheck" Content="Проверить FL Studio" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,6"/><Button x:Name="GetLogs" Content="Получить логи агента" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,6"/><Button x:Name="PyCheck" Content="Версия Python" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/><Button x:Name="OpenResult" Content="Открыть файл результата" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,15" IsEnabled="False"/>
+<Button x:Name="Refresh" Content="Обновить статус" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/><TextBlock Text="УДАЛЁННАЯ ДИАГНОСТИКА" FontSize="10" Foreground="#8E93A8" Margin="0,10,0,7"/><Button x:Name="PcCheck" Content="Проверить Windows" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,6"/><Button x:Name="FlCheck" Content="Проверить FL Studio" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,6"/><Button x:Name="GetLogs" Content="Получить логи агента" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,6"/><Button x:Name="PyCheck" Content="Версия Python" Height="34" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/><Button x:Name="OpenResult" Content="Открыть файл результата" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8" IsEnabled="False"/><Button x:Name="ApproveDraft" Content="Подтвердить применение MIDI" Height="42" Background="#7657D6" Foreground="White" BorderThickness="0" Margin="0,0,0,12"/>
 <Border Background="#222432" CornerRadius="8" Padding="10"><TextBlock Text="Изменения сначала проходят через черновик. Применение требует отдельного подтверждения на этом ПК." TextWrapping="Wrap" FontSize="12" Foreground="#B5B8C8"/></Border></StackPanel></Border>
 <Border Grid.Column="1" Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="7,0,0,0"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><DockPanel Margin="0,0,0,9"><TextBlock Text="ЖУРНАЛ РАБОТЫ" FontSize="11" Foreground="#8E93A8"/><Button x:Name="Clear" Content="Очистить экран" DockPanel.Dock="Right" Padding="8,3" Background="#292C3A" Foreground="White"/></DockPanel><TextBox x:Name="Log" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#11131B" Foreground="#C9CDDA" BorderBrush="#303344" FontFamily="Consolas" FontSize="12" Padding="9"/></Grid></Border></Grid>
 <DockPanel Grid.Row="3" Margin="2,13,2,0"><TextBlock Text="Kitan AI Studio" Foreground="#666B80" FontSize="11"/><TextBlock x:Name="Footer" Text="Локальный режим" Foreground="#85899B" FontSize="11" HorizontalAlignment="Right"/></DockPanel>
@@ -31,7 +31,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 '@
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in @("AgentStatus","QueueStatus","ResultStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","OpenResult","Clear","Log","Footer","PcCheck","FlCheck","GetLogs","PyCheck","RemotePowerShell")) { $ui[$n] = $Window.FindName($n) }
+foreach ($n in @("AgentStatus","QueueStatus","ResultStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","OpenResult","Clear","Log","Footer","PcCheck","FlCheck","GetLogs","PyCheck","RemotePowerShell","ApproveDraft")) { $ui[$n] = $Window.FindName($n) }
 
 $initialConfig = Get-Content $Config -Raw | ConvertFrom-Json
 $ui.RemotePowerShell.IsChecked = [bool]$initialConfig.allow_remote_powershell
@@ -146,6 +146,36 @@ function Submit-WindowsAction([string]$Action) {
         [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null
     }
 }
+function Approve-MidiDraft {
+    $answer = [System.Windows.MessageBox]::Show(
+        "Применить подготовленную MIDI-мелодию в открытом проекте FL Studio?`n`nC4 → D#4 → G4 → F4`n`nFL-MCP применит черновик и создаст undo checkpoint. Это изменит текущий проект.",
+        "Kitan AI Studio — подтверждение MIDI", "YesNo", "Warning"
+    )
+    if ($answer -ne "Yes") { return }
+    try {
+        $cfg = Get-Content $Config -Raw | ConvertFrom-Json
+        if (-not $cfg.github_token -or $cfg.github_token -like "PASTE_*") { throw "GitHub token is not configured." }
+        if (-not (Get-Agent)) { throw "Сначала запусти локального агента." }
+        if (-not (Test-Mcp)) { throw "FL-MCP недоступен. Открой FL Studio и FL-MCP Studio." }
+        $taskId = "kitan-midi-apply-" + [Guid]::NewGuid().ToString("N").Substring(0,12)
+        $repo = [string]$cfg.repository
+        $branch = [Uri]::EscapeDataString([string]$cfg.branch)
+        $root = ([string]$cfg.queue_root).Trim("/")
+        $task = @{ schema_version=1; task_id=$taskId; operation="draft_apply" }
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($task | ConvertTo-Json -Compress))
+        $body = @{ message="Kitan AI Studio: approve MIDI draft"; content=[Convert]::ToBase64String($bytes); branch=[string]$cfg.branch } | ConvertTo-Json -Compress
+        $headers = @{ Authorization="Bearer $($cfg.github_token)"; Accept="application/vnd.github+json"; "X-GitHub-Api-Version"="2022-11-28"; "User-Agent"="Kitan-AI-Studio" }
+        $path = ([Uri]::EscapeDataString("$root/tasks/pending/$taskId.json") -replace "%2F","/")
+        Invoke-RestMethod -Method Put -Uri "https://api.github.com/repos/$repo/contents/$path" -Headers $headers -Body $body -ContentType "application/json" -TimeoutSec 15 | Out-Null
+        $agent = Join-Path $AppDir "agent.py"
+        $approvalOutput = (& $Runtime.uv run --python $Runtime.python --with "mcp>=2.3,<3" --directory $AppDir $agent --approve $taskId 2>&1 | Out-String)
+        if ($LASTEXITCODE -ne 0) { throw "Локальное подтверждение не создано: $approvalOutput" }
+        $ui.Footer.Text = "Подтверждение создано • ожидаю применение"
+        $ui.Log.AppendText([Environment]::NewLine + "[$(Get-Date -Format HH:mm:ss)] Локально подтверждено применение MIDI: $taskId")
+        [System.Windows.MessageBox]::Show("Подтверждение создано. Агент применит черновик в ближайший цикл опроса. Проверь результат в FL Studio.", "Kitan AI Studio") | Out-Null
+    } catch { [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null }
+}
+$ui.ApproveDraft.Add_Click({ Approve-MidiDraft })
 $ui.PcCheck.Add_Click({ Submit-WindowsAction "system_status" })
 $ui.FlCheck.Add_Click({ Submit-WindowsAction "flstudio_process" })
 $ui.GetLogs.Add_Click({ Submit-WindowsAction "agent_logs" })
