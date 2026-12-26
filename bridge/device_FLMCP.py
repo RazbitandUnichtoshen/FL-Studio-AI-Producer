@@ -460,7 +460,7 @@ def OnIdle():
         try:
             _mutes_settle()
         except Exception:
-            _mutes.clear()
+            pass  # retain pending mute repairs and retry on the next idle tick
 
 
 def OnDeInit():
