@@ -6,6 +6,7 @@ this capability. Execution is non-elevated, time/output bounded and audited.
 from __future__ import annotations
 
 import os
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -68,9 +69,26 @@ def run_windows_action(action: Any) -> dict[str, Any]:
             return {"exit_code": 0, "output": "\n".join(entries)[:MAX_OUTPUT]}
         except OSError as exc:
             return {"exit_code": None, "output": f"{type(exc).__name__}: {exc}"}
+    if action == "open_app_folder":
+        try:
+            APP_DIR.mkdir(parents=True, exist_ok=True)
+            subprocess.Popen(["explorer.exe", str(APP_DIR)], shell=False)
+            return {"exit_code": 0, "output": "Открыта папка Kitan AI Studio."}
+        except OSError as exc:
+            return {"exit_code": 1, "output": f"{type(exc).__name__}: {exc}"}
+    if action == "open_flmcp_studio":
+        try:
+            runtime = json.loads((APP_DIR / "runtime.json").read_text(encoding="utf-8"))
+            executable = runtime.get("flmcp")
+            if not executable or not Path(executable).is_file():
+                raise FileNotFoundError("FL-MCP CLI не найден в runtime.json.")
+            subprocess.Popen([executable, "app", "--native"], cwd=str(APP_DIR), shell=False)
+            return {"exit_code": 0, "output": "Команда открытия FL-MCP Studio отправлена."}
+        except (OSError, ValueError, KeyError) as exc:
+            return {"exit_code": 1, "output": f"{type(exc).__name__}: {exc}"}
     raise ValueError(
         "Unsupported Windows action. Allowed: system_status, flstudio_process, "
-        "agent_logs, python_version, agent_directory."
+        "agent_logs, python_version, agent_directory, open_app_folder, open_flmcp_studio."
     )
 
 
