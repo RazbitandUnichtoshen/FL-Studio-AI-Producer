@@ -2475,7 +2475,7 @@ def _op_roll(r):
     _try(ui.setFocused, midi.widPianoRoll)
     return {
         "pat": patterns.patternNumber(),
-        "ch": channels.selectedChannel(False, 0),
+        "ch": channels.selectedChannel(True, 0),
         "ppq": general.getRecPPQ(),
     }
 
@@ -2927,7 +2927,7 @@ def _op_ui(r):
             "caption": _try(ui.getFocusedFormCaption),
             "plugin": _try(ui.getFocusedPluginName),
             "fx": _try(mixer.getActiveEffectIndex),
-            "ch": _try(channels.selectedChannel, False, 0, True),
+            "ch": _try(channels.selectedChannel, True, 0, True),
             "windows": dict((n, _win_state(n)) for n in sorted(_WIN)),
         }
     if a == "browser":
