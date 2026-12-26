@@ -335,7 +335,7 @@ async def run_task(
             )
         if set(task) - {"schema_version", "task_id", "operation", "script", "timeout_seconds"}:
             raise ValueError("powershell accepts only task_id, schema_version, operation, script and timeout_seconds.")
-        from windows_control import run_powershell_script
+        try:\n            from .windows_control import run_powershell_script\n        except ImportError:\n            from windows_control import run_powershell_script
 
         ps_result = run_powershell_script(
             task.get("script"), task.get("timeout_seconds", 45), github_token
@@ -348,7 +348,7 @@ async def run_task(
             "content": [{"type": "text", "text": ps_result.get("output", "")}],
         }
     elif operation == "windows_action":
-        from windows_control import run_windows_action
+        try:\n            from .windows_control import run_windows_action\n        except ImportError:\n            from windows_control import run_windows_action
 
         if set(task) - {"schema_version", "task_id", "operation", "action"}:
             raise ValueError("windows_action accepts only task_id, schema_version, operation and action.")
