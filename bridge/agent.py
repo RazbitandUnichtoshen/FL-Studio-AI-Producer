@@ -375,12 +375,12 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
         return
 
     task_id = safe_task_id(Path(name).stem)
+    task_hash = hashlib.sha256(task_bytes).hexdigest()
+    result_path = f"{cfg['queue_root']}/results/{task_id}.json"
     try:
         task = json.loads(task_bytes.decode("utf-8"))
         if safe_task_id(task.get("task_id")) != task_id:
             raise ValueError("task_id must match the pending filename.")
-        task_hash = hashlib.sha256(task_bytes).hexdigest()
-        result_path = f"{cfg['queue_root']}/results/{task_id}.json"
         if existing_result_matches(repo, branch, token, result_path, task_hash):
             # The result was published but the pending-file DELETE failed last time.
             # Acknowledge it now without repeating the FL Studio side effect.
