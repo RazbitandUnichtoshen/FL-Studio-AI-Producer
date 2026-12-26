@@ -249,6 +249,30 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn("if not used_setter:", source)
         self.assertNotIn("_try(fn, float(bpm))", source)
 
+    def test_playlist_select_is_idempotent_instead_of_blind_toggle(self):
+        tree = ast.parse(self.source)
+        setters = next(
+            node for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "_SETTERS" for target in node.targets)
+        )
+        playlist_select = [
+            node for node in ast.walk(setters)
+            if isinstance(node, ast.Lambda)
+            and isinstance(node.body, ast.Call)
+            and isinstance(node.body.func, ast.Name)
+            and node.body.func.id == "_flip"
+            and any(
+                isinstance(arg, ast.Call)
+                and isinstance(arg.func, ast.Attribute)
+                and isinstance(arg.func.value, ast.Name)
+                and arg.func.value.id == "playlist"
+                and arg.func.attr == "isTrackSelected"
+                for arg in node.body.args
+            )
+        ]
+        self.assertEqual(len(playlist_select), 1)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
