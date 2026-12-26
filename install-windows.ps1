@@ -4,7 +4,8 @@ $UvCandidates = @(
     (Join-Path $env:LOCALAPPDATA "Programs\uv\uv.exe"),
     (Join-Path $env:USERPROFILE ".local\bin\uv.exe")
 )
-$FlMcpSource = "fl-mcp[audio] @ https://github.com/Rtur2003/FL-MCP/archive/main.zip"
+$FlMcpCommit = "fc76f5b6bb1c9c0f4cc1833585c585b909c1489a"
+$FlMcpSource = "fl-mcp[audio] @ https://github.com/Rtur2003/FL-MCP/archive/$FlMcpCommit.zip"
 
 # Keep managed Python, uv tools and cache out of Roaming AppData. This avoids
 # OneDrive Files On-Demand/reparse-point interference on some Windows PCs.
