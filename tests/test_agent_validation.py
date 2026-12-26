@@ -208,9 +208,12 @@ class AudioExportTests(unittest.IsolatedAsyncioTestCase):
 
         with tempfile.TemporaryDirectory() as temp_dir:
             with patch("bridge.agent.APP_DIR", Path(temp_dir)):
-                with patch("bridge.agent.call_local_tool", new=AsyncMock(return_value={
-                    "isError": False, "content": [{"type": "text", "text": "render complete"}],
-                })) as call:
+                async def fake_render(endpoint, tool, arguments):
+                    output = Path(arguments["out_dir"])
+                    (output / "Insert 1.wav").write_bytes(b"fake wav")
+                    return {"isError": False, "content": [{"type": "text", "text": "render complete"}]}
+
+                with patch("bridge.agent.call_local_tool", new=AsyncMock(side_effect=fake_render)) as call:
                     result = await run_task({
                         "task_id": "audio-job-01",
                         "schema_version": 1,
@@ -222,6 +225,27 @@ class AudioExportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(call.await_args.args[2]["fmt"], "wav")
         self.assertIs(call.await_args.args[2]["split_mixer"], True)
         self.assertTrue(call.await_args.args[2]["out_dir"].endswith("audio_exports/audio-job-01"))
+        archive = Path(temp_dir) / "audio_exports" / "audio-job-01.zip"
+        self.assertTrue(archive.is_file())
+        import zipfile
+        with zipfile.ZipFile(archive) as bundle:
+            self.assertEqual(bundle.namelist(), ["Insert 1.wav"])
+
+    async def test_audio_export_folder_ui_button_is_allowlisted(self):
+        from unittest.mock import patch
+        from bridge.agent import run_task
+
+        with patch("bridge.windows_control.run_windows_action", return_value={
+            "exit_code": 0, "output": "folder opened",
+        }) as action:
+            result = await run_task({
+                "task_id": "ui-audio-folder",
+                "schema_version": 1,
+                "operation": "ui_action",
+                "button": "open_audio_exports",
+            }, "http://127.0.0.1:8765/mcp")
+        self.assertEqual(result["status"], "completed")
+        action.assert_called_once_with("open_audio_exports")
 
     async def test_audio_export_rejects_user_supplied_paths_or_options(self):
         from bridge.agent import run_task
