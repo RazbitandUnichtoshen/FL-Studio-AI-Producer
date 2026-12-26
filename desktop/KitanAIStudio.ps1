@@ -171,7 +171,12 @@ function Approve-MidiDraft {
         $reviewResult = $null
         for ($i=0; $i -lt 30; $i++) {
             Start-Sleep -Seconds 2
-            try { $reviewResult = Invoke-RestMethod -Method Get -Uri "$base/results/$reviewId.json?ref=$branch" -Headers $headers -TimeoutSec 5; break } catch {}
+            try {
+                $reviewFile = Invoke-RestMethod -Method Get -Uri "$base/results/$reviewId.json?ref=$branch" -Headers $headers -TimeoutSec 5
+                $reviewJson = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($reviewFile.content -replace '\s','')))
+                $reviewResult = $reviewJson | ConvertFrom-Json
+                break
+            } catch {}
         }
         if (-not $reviewResult) { throw "FL-MCP не вернул проверку за 60 секунд. Ничего не применено." }
         if ($reviewResult.status -ne "completed" -or $reviewResult.result.isError) { throw "Не удалось проверить черновик. Ничего не применено." }
