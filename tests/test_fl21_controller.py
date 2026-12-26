@@ -646,5 +646,27 @@ class FLStudio21ControllerTests(unittest.TestCase):
             self.assertIn('None if lvl is None else _r(lvl)', source)
             self.assertNotIn('1.0 if lvl is None else lvl', source)
 
+    def test_api34_browser_toggle_fails_cleanly_on_api30(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_browser"
+        )
+        namespace = {"ui": object()}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "browser_guard.py", "exec"), namespace)
+        with self.assertRaisesRegex(ValueError, "API v34"):
+            namespace["_op_browser"]({"b": "toggle"})
+
+    def test_api35_builtin_eq_fails_cleanly_on_api30(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_eq"
+        )
+        namespace = {"mixer": object()}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "eq_guard.py", "exec"), namespace)
+        with self.assertRaisesRegex(ValueError, "Built-in mixer EQ is not exposed"):
+            namespace["_op_eq"]({"i": 0})
+
 if __name__ == "__main__":
     unittest.main()
