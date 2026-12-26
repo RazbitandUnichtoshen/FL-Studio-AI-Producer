@@ -541,11 +541,12 @@ async def run_task(
         result["content"] = list(result.get("content", [])) + [
             {"type": "text", "text": note} for note in export_notes
         ]
-    elif operation in {"draft_begin", "draft_review", "draft_discard"}:
+    elif operation in {"draft_begin", "draft_review", "draft_discard", "draft_end"}:
         action = {
             "draft_begin": {"action": "draft", "value": 1},
             "draft_review": {"action": "draft"},
             "draft_discard": {"action": "discard"},
+            "draft_end": {"action": "draft", "value": 0},
         }[operation]
         result = await call_local_tool(endpoint, "fl_transport", action)
         tool = "fl_transport"
@@ -570,7 +571,7 @@ async def run_task(
             consume_local_approval(task_id, approval_hash)
         result = await call_local_tool(endpoint, tool, arguments)
     else:
-        raise ValueError("Unsupported operation. Use ui_action, windows_action, mcp_call, approved_call, draft_begin, draft_review, draft_call, draft_discard or draft_apply.")
+        raise ValueError("Unsupported operation. Use ui_action, windows_action, mcp_call, approved_call, draft_begin, draft_review, draft_call, draft_discard, draft_end or draft_apply.")
 
     return {
         "schema_version": 1,
