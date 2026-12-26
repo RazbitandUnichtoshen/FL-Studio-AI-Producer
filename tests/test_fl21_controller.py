@@ -442,6 +442,32 @@ class FLStudio21ControllerTests(unittest.TestCase):
             "The previous selection must be returned in the same grouped index space as target.",
         )
 
+    def test_plugin_enum_is_treated_as_a_write_not_a_read(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_is_read"
+        )
+        namespace = {}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "read_classification.py", "exec"), namespace)
+        is_read = namespace["_is_read"]
+        self.assertTrue(is_read({"o": "param", "a": "list"}))
+        self.assertTrue(is_read({"o": "param", "a": "info"}))
+        self.assertFalse(is_read({"o": "param", "a": "enum"}))
+        self.assertFalse(is_read({"o": "param", "a": "set"}))
+
+    def test_plugin_enum_creates_undo_checkpoint_before_temporary_sweep(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_param"
+        )
+        source = ast.get_source_segment(self.source, function)
+        enum_at = source.index('elif act == "enum":')
+        checkpoint_at = source.index('_save_undo("FL MCP: param enum")', enum_at)
+        first_write_at = source.index("plugins.setParamValue(", enum_at)
+        self.assertLess(checkpoint_at, first_write_at)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
