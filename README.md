@@ -53,7 +53,7 @@ This first handoff requires the project to have been saved in FL Studio. It expo
 
 ## Windows setup prototype
 
-The installer downloads `uv`, installs a managed Python 3.12 runtime and upstream `fl-mcp[audio]`, and adds a **Kitan AI Studio** desktop shortcut. The WPF shell controls the local agent, checks the FL-MCP endpoint, displays the GitHub pending-queue count and latest result filename, and tails local logs. FL-MCP's own Studio remains responsible for DAW-specific controls. It does not install Python system-wide. See [bridge setup](docs/BRIDGE.md). The shell and installer have not yet been tested on the user's PC.
+The installer downloads `uv`, installs a managed Python 3.12 runtime and upstream `fl-mcp[audio]`, and adds a **Kitan AI Studio** desktop shortcut. To update only the local bridge later, stop the agent and run [`update-agent.ps1`](update-agent.ps1) from an extracted copy of the repository; it preserves the local token and FL-MCP installation. The WPF shell controls the local agent, checks the FL-MCP endpoint, displays the GitHub pending-queue count and latest result filename, and tails local logs. FL-MCP's own Studio remains responsible for DAW-specific controls. It does not install Python system-wide. See [bridge setup](docs/BRIDGE.md). The shell and installer have not yet been tested on the user's PC.
 
 ## License
 
