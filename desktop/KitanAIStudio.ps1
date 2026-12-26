@@ -1,11 +1,78 @@
-Add-Type -AssemblyName PresentationFramework
+param([string]$AppDir = (Join-Path $env:APPDATA "FLStudioAIProducer"))
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+$Runtime = Get-Content (Join-Path $AppDir "runtime.json") -Raw | ConvertFrom-Json
+$Config = Join-Path $AppDir "config.json"
+$PidFile = Join-Path $AppDir "agent.pid"
+$OutLog = Join-Path $AppDir "agent-ui.log"
+$ErrLog = Join-Path $AppDir "agent-ui-error.log"
+if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "Runtime missing. Run the installer again." }
+
 [xml]$xaml = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Kitan AI Studio" Height="600" Width="900" Background="#101117" Foreground="#E8EAF2">
-<Grid Margin="24"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-<StackPanel><TextBlock Text="KITAN AI STUDIO" FontSize="28" FontWeight="SemiBold"/><TextBlock Text="FL Studio control center" Foreground="#8E93A8"/></StackPanel>
-<TextBlock Grid.Row="1" Text="Kitan AI Studio" FontSize="90" Foreground="#202333" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Kitan AI Studio" Height="680" Width="1000" MinHeight="580" MinWidth="820" WindowStartupLocation="CenterScreen" Background="#101117" Foreground="#E8EAF2" FontFamily="Segoe UI">
+<Grid Margin="22"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<DockPanel Grid.Row="0" Margin="0,0,0,18"><StackPanel><TextBlock Text="KITAN AI STUDIO" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="FL Studio control center" Foreground="#8E93A8" Margin="1,4,0,0"/></StackPanel><Border DockPanel.Dock="Right" Background="#202231" CornerRadius="9" Padding="12,8" VerticalAlignment="Center"><TextBlock Text="LOCAL BRIDGE  •  FL STUDIO 21" FontSize="11" Foreground="#B6B9C9"/></Border></DockPanel>
+<Grid Grid.Row="1" Margin="0,0,0,16"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+<Border Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="0,0,7,0"><StackPanel><TextBlock Text="LOCAL AGENT" FontSize="11" Foreground="#8E93A8"/><TextBlock x:Name="AgentStatus" Text="Проверка..." FontSize="20" FontWeight="SemiBold" Margin="0,7,0,0"/></StackPanel></Border>
+<Border Grid.Column="1" Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="7,0,0,0"><StackPanel><TextBlock Text="FL STUDIO / MCP" FontSize="11" Foreground="#8E93A8"/><TextBlock x:Name="McpStatus" Text="Проверка..." FontSize="20" FontWeight="SemiBold" Margin="0,7,0,0"/><TextBlock x:Name="Endpoint" Foreground="#8E93A8" FontSize="11" Margin="0,3,0,0"/></StackPanel></Border></Grid>
+<Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<Border Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="0,0,7,0"><StackPanel><TextBlock Text="УПРАВЛЕНИЕ" FontSize="11" Foreground="#8E93A8" Margin="0,0,0,13"/>
+<Button x:Name="Start" Content="Запустить агента" Height="40" Background="#7657D6" Foreground="White" BorderThickness="0" Margin="0,0,0,8"/>
+<Button x:Name="Stop" Content="Остановить агента" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,16"/>
+<Button x:Name="Studio" Content="Открыть FL-MCP Studio" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
+<Button x:Name="Settings" Content="Настройки подключения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
+<Button x:Name="Folder" Content="Папка приложения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
+<Button x:Name="Refresh" Content="Обновить статус" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,15"/>
+<Border Background="#222432" CornerRadius="8" Padding="10"><TextBlock Text="Изменения сначала проходят через черновик. Применение требует отдельного подтверждения на этом ПК." TextWrapping="Wrap" FontSize="12" Foreground="#B5B8C8"/></Border></StackPanel></Border>
+<Border Grid.Column="1" Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="7,0,0,0"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><DockPanel Margin="0,0,0,9"><TextBlock Text="ЖУРНАЛ РАБОТЫ" FontSize="11" Foreground="#8E93A8"/><Button x:Name="Clear" Content="Очистить экран" DockPanel.Dock="Right" Padding="8,3" Background="#292C3A" Foreground="White"/></DockPanel><TextBox x:Name="Log" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#11131B" Foreground="#C9CDDA" BorderBrush="#303344" FontFamily="Consolas" FontSize="12" Padding="9"/></Grid></Border></Grid>
+<DockPanel Grid.Row="3" Margin="2,13,2,0"><TextBlock Text="Kitan AI Studio" Foreground="#666B80" FontSize="11"/><TextBlock x:Name="Footer" Text="Локальный режим" Foreground="#85899B" FontSize="11" HorizontalAlignment="Right"/></DockPanel>
+<TextBlock Text="KITAN" FontSize="96" FontWeight="Bold" Foreground="#08FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,18" IsHitTestVisible="False"/>
 </Grid></Window>
 '@
-$reader = New-Object System.Xml.XmlNodeReader $xaml
-$window = [Windows.Markup.XamlReader]::Load($reader)
-$null = $window.ShowDialog()
+$Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+$ui = @{}
+foreach ($n in @("AgentStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","Clear","Log","Footer")) { $ui[$n] = $Window.FindName($n) }
+
+function Get-Agent {
+    if (-not (Test-Path $PidFile)) { return $null }
+    $id = 0
+    if (-not [int]::TryParse((Get-Content $PidFile -Raw).Trim(),[ref]$id)) { return $null }
+    try { $p = Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction Stop; if ($p -and $p.ExecutablePath -and ([IO.Path]::GetFullPath($p.ExecutablePath) -ieq [IO.Path]::GetFullPath($Runtime.uv))) { return $p } } catch {}
+    Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
+    return $null
+}
+function Test-Mcp {
+    try { $u=[Uri]$Runtime.mcp_endpoint; $c=New-Object Net.Sockets.TcpClient; $a=$c.BeginConnect($u.Host,$u.Port,$null,$null); $ok=$a.AsyncWaitHandle.WaitOne(250); if ($ok -and $c.Connected) { $c.EndConnect($a); $c.Close(); return $true }; $c.Close() } catch {}
+    return $false
+}
+function Refresh-UI {
+    $p=Get-Agent
+    if ($p) { $ui.AgentStatus.Text="Работает • PID $($p.ProcessId)"; $ui.Start.IsEnabled=$false; $ui.Stop.IsEnabled=$true } else { $ui.AgentStatus.Text="Остановлен"; $ui.Start.IsEnabled=$true; $ui.Stop.IsEnabled=$false }
+    if (Test-Mcp) { $ui.McpStatus.Text="Подключён" } else { $ui.McpStatus.Text="Не найден" }
+    $ui.Endpoint.Text=$Runtime.mcp_endpoint
+    $lines=@()
+    foreach ($f in @($OutLog,$ErrLog)) { if (Test-Path $f) { $lines+=Get-Content $f -Tail 100 -ErrorAction SilentlyContinue } }
+    $ui.Log.Text=$lines -join [Environment]::NewLine
+    $ui.Log.ScrollToEnd()
+}
+$ui.Start.Add_Click({
+    if (Get-Agent) { Refresh-UI; return }
+    try { $env:PYTHONUNBUFFERED="1"; $agent=Join-Path $AppDir "agent.py"; $args='run --python "'+$Runtime.python+'" --with "mcp>=2.3,<3" --directory "'+$AppDir+'" "'+$agent+'"'; $p=Start-Process -FilePath $Runtime.uv -ArgumentList $args -WorkingDirectory $AppDir -WindowStyle Hidden -PassThru -RedirectStandardOutput $OutLog -RedirectStandardError $ErrLog; Set-Content $PidFile $p.Id -Encoding ASCII; Start-Sleep -Milliseconds 400; Refresh-UI } catch { [System.Windows.MessageBox]::Show($_.Exception.Message,"Kitan AI Studio") | Out-Null }
+})
+$ui.Stop.Add_Click({
+    $p=Get-Agent
+    if ($p) { $answer=[System.Windows.MessageBox]::Show("Остановить локального агента?","Kitan AI Studio","YesNo","Warning"); if ($answer -eq "Yes") { & "$env:SystemRoot\System32\taskkill.exe" /PID $p.ProcessId /T /F | Out-Null; Remove-Item $PidFile -Force -ErrorAction SilentlyContinue } }
+    Refresh-UI
+})
+$ui.Studio.Add_Click({ if (Test-Path $Runtime.flmcp) { Start-Process -FilePath $Runtime.flmcp -ArgumentList "app --native" } else { [System.Windows.MessageBox]::Show("FL-MCP CLI не найден.","Kitan AI Studio") | Out-Null } })
+$ui.Settings.Add_Click({ Start-Process notepad.exe -ArgumentList ('"'+$Config+'"') })
+$ui.Folder.Add_Click({ Start-Process explorer.exe -ArgumentList ('"'+$AppDir+'"') })
+$ui.Refresh.Add_Click({ Refresh-UI; $ui.Footer.Text="Обновлено: $(Get-Date -Format HH:mm:ss)" })
+$ui.Clear.Add_Click({ $ui.Log.Clear() })
+$timer=New-Object Windows.Threading.DispatcherTimer
+$timer.Interval=[TimeSpan]::FromSeconds(2)
+$timer.Add_Tick({ Refresh-UI })
+$timer.Start()
+Refresh-UI
+$null=$Window.ShowDialog()
+$timer.Stop()
