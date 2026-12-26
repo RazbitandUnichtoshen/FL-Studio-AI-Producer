@@ -416,7 +416,7 @@ _BOX_OUT, _BOX_IN = "flmcp_out.json", "flmcp_in.json"
 _BOX_MIN, _BOX_MAX = 96, 4000000  # shorter answers are quicker as CCs than as a file
 
 _rx = {"fid": -1, "buf": bytearray(), "sa": -1}
-_last = {"key": None, "body": b"", "full": b""}
+_last = {"request": None, "body": b"", "full": b""}
 _box = {"dir": None, "tried": False, "why": ""}
 _diag = {"n": 0, "failed": 0, "errors": []}  # the last few failures, for fl_status(log=true)
 
@@ -426,7 +426,7 @@ _diag = {"n": 0, "failed": 0, "errors": []}  # the last few failures, for fl_sta
 
 def OnInit():
     _rx["fid"] = -1
-    _last["key"] = None
+    _last["request"] = None
     _box["tried"] = False
     _try(_feed_settle)
     print(
@@ -607,11 +607,17 @@ def _box_write(body):
     return _dump({"ok": 1, "box": [len(body)] + _digest(body)})
 
 
+def _is_retry(fid, data):
+    # The two 7-bit checksums are for frame integrity, not a unique request identity.
+    # Different JSON requests can collide; compare the exact bytes before suppressing a retry.
+    return _last["request"] == (fid, data)
+
+
 def _finish(fid, data, sa, sb):
     if (sa, sb) != _sums(data):
         _emit(fid, _dump({"ok": 0, "e": "bad frame"}))
         return
-    if (fid, sa, sb) == _last["key"]:  # a retry of the request we just answered
+    if _is_retry(fid, data):
         _emit(fid, _last["body"])
         return
     _diag["n"] += 1
@@ -645,7 +651,7 @@ def _finish(fid, data, sa, sb):
         body = _box_write(body)
     if len(body) > _MAX_OUT:
         body = _dump({"ok": 0, "e": "result too large, narrow the request"})
-    _last["key"] = (fid, sa, sb)
+    _last["request"] = (fid, data)
     _last["body"] = body
     _emit(fid, body)
 
