@@ -298,6 +298,36 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertFalse(is_retry(7, b'{"o":"stop"}'))
         self.assertFalse(is_retry(8, b'{"o":"status"}'))
 
+    def test_unreadable_plugin_slot_values_are_reported_as_unknown(self):
+        tree = ast.parse(self.source)
+        functions = {
+            node.name: node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+        }
+        mix_source = ast.get_source_segment(self.source, functions["_slot_mix_get"])
+        mute_source = ast.get_source_segment(self.source, functions["_slot_mute_get"])
+        slots_source = ast.get_source_segment(self.source, functions["_track_slots_io"])
+        self.assertIn("if eid is None:\\n        return None", mix_source)
+        self.assertIn("if raw is None or raw < 0:\\n        return None", mix_source)
+        self.assertNotIn("return 1.0", mix_source)
+        self.assertIn("if eid is None:\\n        return None", mute_source)
+        self.assertIn("return None if raw is None or raw < 0", mute_source)
+        self.assertIn("None if muted is None else int(muted)", slots_source)
+        self.assertIn("None if mix is None else _r(mix)", slots_source)
+
+    def test_newer_api_setter_errors_are_not_followed_by_fallback_writes(self):
+        tree = ast.parse(self.source)
+        functions = {
+            node.name: node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+        }
+        tempo = ast.get_source_segment(self.source, functions["_op_tr"])
+        plugin_mix = ast.get_source_segment(self.source, functions["_slot_mix_set"])
+        self.assertNotIn("except Exception", tempo)
+        self.assertNotIn("except Exception", plugin_mix)
+        self.assertIn("if callable(fn):\\n            fn(float(bpm))", tempo)
+        self.assertIn("if callable(fn):\\n        fn(i, slot, float(val), midi.PIM_None)", plugin_mix)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
