@@ -361,6 +361,46 @@ def publish_result(repo: str, branch: str, token: str, result_path: str, content
     github("PUT", f"/repos/{repo}/contents/{encoded_path(result_path)}", token, payload)
 
 
+def explain_error(error: BaseException, depth: int = 0) -> str:
+    prefix = "  " * depth
+    lines = [f"{prefix}{type(error).__name__}: {error}"]
+    nested = getattr(error, "exceptions", None)
+    if nested:
+        for child in nested:
+            lines.append(explain_error(child, depth + 1))
+    cause = getattr(error, "__cause__", None)
+    if cause and not nested:
+        lines.append(explain_error(cause, depth + 1))
+    return "\\n".join(lines)
+
+
+def error_result_content(task_id: str, task_hash: str, exc: BaseException) -> str:
+    return json.dumps(
+        {
+            "schema_version": 1,
+            "task_id": task_id,
+            "task_hash": task_hash,
+            "status": "error",
+            "error": explain_error(exc)[:5000],
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+
+def acknowledge_pending(repo: str, branch: str, token: str, path: str, sha: str, task_id: str) -> None:
+    github(
+        "DELETE",
+        f"/repos/{repo}/contents/{encoded_path(path)}",
+        token,
+        {
+            "message": f"bridge: acknowledge {task_id}",
+            "sha": sha,
+            "branch": branch,
+        },
+    )
+
+
 def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
     token, repo, branch = cfg["github_token"], cfg["repository"], cfg["branch"]
     name = entry.get("name", "")
@@ -377,61 +417,38 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
     task_id = safe_task_id(Path(name).stem)
     task_hash = hashlib.sha256(task_bytes).hexdigest()
     result_path = f"{cfg['queue_root']}/results/{task_id}.json"
+
+    # Invalid task documents are terminal input errors and get a result for the user.
     try:
         task = json.loads(task_bytes.decode("utf-8"))
         if safe_task_id(task.get("task_id")) != task_id:
             raise ValueError("task_id must match the pending filename.")
+    except Exception as exc:
+        result_content = error_result_content(task_id, task_hash, exc)
+    else:
+        # This GitHub read happens before execution. If GitHub is temporarily unavailable,
+        # let the exception reach the poll loop and leave the pending task untouched.
         if existing_result_matches(repo, branch, token, result_path, task_hash):
-            # The result was published but the pending-file DELETE failed last time.
-            # Acknowledge it now without repeating the FL Studio side effect.
-            github(
-                "DELETE",
-                f"/repos/{repo}/contents/{encoded_path(path)}",
-                token,
-                {
-                    "message": f"bridge: acknowledge already completed {task_id}",
-                    "sha": raw["sha"],
-                    "branch": branch,
-                },
-            )
+            acknowledge_pending(repo, branch, token, path, raw["sha"], task_id)
             print(f"{task_id}: already completed; pending entry acknowledged without re-running")
             return
-        if task.get("operation") == "draft_apply" and not local_approval_is_valid(task_id, task_hash):
-            print(f"{task_id}: waiting for local approval; task remains pending")
-            return
-        result = asyncio.run(
-            run_task(
-                task,
-                cfg.get("mcp_endpoint", "http://127.0.0.1:8765/mcp"),
-                approval_required=True,
-                approval_hash=task_hash,
+
+        try:
+            if task.get("operation") == "draft_apply" and not local_approval_is_valid(task_id, task_hash):
+                print(f"{task_id}: waiting for local approval; task remains pending")
+                return
+            result = asyncio.run(
+                run_task(
+                    task,
+                    cfg.get("mcp_endpoint", "http://127.0.0.1:8765/mcp"),
+                    approval_required=True,
+                    approval_hash=task_hash,
+                )
             )
-        )
-        result["task_hash"] = task_hash
-        result_content = json.dumps(result, ensure_ascii=False, indent=2)
-    except Exception as exc:
-        def explain_error(error: BaseException, depth: int = 0) -> str:
-            prefix = "  " * depth
-            lines = [f"{prefix}{type(error).__name__}: {error}"]
-            nested = getattr(error, "exceptions", None)
-            if nested:
-                for child in nested:
-                    lines.append(explain_error(child, depth + 1))
-            cause = getattr(error, "__cause__", None)
-            if cause and not nested:
-                lines.append(explain_error(cause, depth + 1))
-            return "\n".join(lines)
-        result_content = json.dumps(
-            {
-                "schema_version": 1,
-                "task_id": task_id,
-                "task_hash": task_hash,
-                "status": "error",
-                "error": explain_error(exc)[:5000],
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
+            result["task_hash"] = task_hash
+            result_content = json.dumps(result, ensure_ascii=False, indent=2)
+        except Exception as exc:
+            result_content = error_result_content(task_id, task_hash, exc)
 
     if len(result_content.encode("utf-8")) > MAX_RESULT_BYTES:
         result_content = json.dumps(
@@ -449,16 +466,7 @@ def process_one(cfg: dict[str, Any], entry: dict[str, Any]) -> None:
     publish_result(repo, branch, token, result_path, result_content)
 
     # Acknowledge only after the result is safely published.
-    github(
-        "DELETE",
-        f"/repos/{repo}/contents/{encoded_path(path)}",
-        token,
-        {
-            "message": f"bridge: acknowledge {task_id}",
-            "sha": raw["sha"],
-            "branch": branch,
-        },
-    )
+    acknowledge_pending(repo, branch, token, path, raw["sha"], task_id)
     print(f"{task_id}: result published")
 
 
