@@ -2990,14 +2990,15 @@ def _op_summary(r):
         if not want_all and kind not in tokens:
             continue
         cols, lo, hi, make = _LISTS[kind](bool(r.get("a")))
-        rows = []
+        rows, truncated = [], False
         for idx in range(lo, hi + 1):
             row = make(idx)
             if row is not None:
-                rows.append(row)
                 if len(rows) >= limit:
+                    truncated = True
                     break
-        out[kind] = {"cols": cols, "rows": rows, "truncated": len(rows) >= limit}
+                rows.append(row)
+        out[kind] = {"cols": cols, "rows": rows, "truncated": truncated}
     return out
 
 
