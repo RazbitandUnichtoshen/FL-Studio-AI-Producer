@@ -69,6 +69,14 @@ def run_windows_action(action: Any) -> dict[str, Any]:
             return {"exit_code": 0, "output": "\n".join(entries)[:MAX_OUTPUT]}
         except OSError as exc:
             return {"exit_code": None, "output": f"{type(exc).__name__}: {exc}"}
+    if action == "open_audio_exports":
+        try:
+            export_dir = APP_DIR / "audio_exports"
+            export_dir.mkdir(parents=True, exist_ok=True)
+            subprocess.Popen(["explorer.exe", str(export_dir)], shell=False)
+            return {"exit_code": 0, "output": f"Открыта папка экспортированных дорожек: {export_dir}"}
+        except OSError as exc:
+            return {"exit_code": 1, "output": f"{type(exc).__name__}: {exc}"}
     if action == "open_app_folder":
         try:
             APP_DIR.mkdir(parents=True, exist_ok=True)
@@ -88,7 +96,7 @@ def run_windows_action(action: Any) -> dict[str, Any]:
             return {"exit_code": 1, "output": f"{type(exc).__name__}: {exc}"}
     raise ValueError(
         "Unsupported Windows action. Allowed: system_status, flstudio_process, "
-        "agent_logs, python_version, agent_directory, open_app_folder, open_flmcp_studio."
+        "agent_logs, python_version, agent_directory, open_app_folder, open_audio_exports, open_flmcp_studio."
     )
 
 
