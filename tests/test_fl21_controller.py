@@ -746,5 +746,25 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn("uses MIDI-only transport", self.source[:800])
         self.assertNotIn("A long request or answer travels as a file", self.source[:800])
 
+
+    def test_api30_playlist_mute_does_not_pass_api33_group_argument(self):
+        tree = ast.parse(self.source)
+        setters = next(
+            node for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "_SETTERS" for target in node.targets)
+        )
+        calls = [
+            node for node in ast.walk(setters)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "playlist"
+            and node.func.attr == "muteTrack"
+        ]
+        self.assertEqual(len(calls), 1)
+        # API 30 supports (index, value); the optional inGroup arg is API 33.
+        self.assertEqual(len(calls[0].args), 2)
+
 if __name__ == "__main__":
     unittest.main()
