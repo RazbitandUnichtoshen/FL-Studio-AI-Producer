@@ -602,6 +602,18 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn("if not isinstance(keys, (list, tuple)):", ui_source)
         self.assertIn("1 <= int(name[1:]) <= 12", valid_source)
 
+    def test_browser_folder_toggle_is_guarded_on_api34(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_browser"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn('getattr(ui, "toggleBrowserNode", None)', source)
+        self.assertIn("if not callable(toggle_node):", source)
+        self.assertIn("Browser folder toggling requires FL Studio API v34+", source)
+        self.assertLess(source.index("if not callable(toggle_node):"), source.index("toggle_node("))
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
