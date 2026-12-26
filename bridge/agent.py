@@ -376,7 +376,7 @@ def validate_approved_call(tool: Any, args: Any) -> dict[str, Any]:
             raise ValueError("Approved fl_ui calls may only load one allow-listed stock effect.")
         allowed_plugins = {"Pitcher", "Fruity Parametric EQ 2", "Fruity Limiter", "Fruity Reeverb 2", "Fruity Delay 3"}
         query = args.get("query")
-        if query not in allowed_plugins:
+        if not isinstance(query, str) or query not in allowed_plugins:
             raise ValueError("Only Pitcher, Fruity Parametric EQ 2, Fruity Limiter, Fruity Reeverb 2 and Fruity Delay 3 may be loaded remotely.")
         index = args.get("index")
         if isinstance(index, bool) or not isinstance(index, int) or index != 1:
@@ -386,7 +386,8 @@ def validate_approved_call(tool: Any, args: Any) -> dict[str, Any]:
     if tool == "fl_mix":
         if set(args) - {"action", "track", "role", "apply"}:
             raise ValueError("Approved fl_mix calls accept only action, track, role and apply.")
-        if args.get("action") != "chain" or args.get("track") != 1 or args.get("role") != "lead" or args.get("apply") is not True:
+        track = args.get("track")
+        if args.get("action") != "chain" or isinstance(track, bool) or track != 1 or args.get("role") != "lead" or args.get("apply") is not True:
             raise ValueError("Approved fl_mix calls may only apply the lead chain to mixer Insert 1.")
         return args
 
