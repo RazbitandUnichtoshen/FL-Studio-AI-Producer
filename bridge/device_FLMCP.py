@@ -1065,7 +1065,7 @@ def _put_steps(c, pat, old):
         _try(patterns.jumpToPattern, pat)
     n = 0
     for s, (on, vel) in old.items():
-        if bool(_try(channels.getGridBit, c, s, True)) != on:
+        if bool(_try(channels.getGridBit, c, s)) != on:
             _try(channels.setGridBit, c, s, on)
             n += 1
         if on and vel is not None:
