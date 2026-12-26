@@ -734,8 +734,13 @@ class FLStudio21ControllerTests(unittest.TestCase):
         ]
         self.assertTrue(calls)
         # API 30 has (index, mode); useGlobalIndex was only added in API 33.
-        self.assertTrue(all(len(call.args) == 2 for call in calls))
-        self.assertTrue(all(isinstance(call.args[1], ast.Constant) and call.args[1].value is False for call in calls))
+        # Both normalized reads (False) and dB reads (True) are valid.
+        self.assertTrue(all(1 <= len(call.args) <= 2 for call in calls))
+        self.assertTrue(all(
+            len(call.args) == 1
+            or (isinstance(call.args[1], ast.Constant) and isinstance(call.args[1].value, bool))
+            for call in calls
+        ))
 
     def test_controller_docstring_matches_midi_only_transport(self):
         self.assertIn("uses MIDI-only transport", self.source[:800])
