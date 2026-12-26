@@ -122,6 +122,8 @@ The local approval command must be run on the Windows PC after reviewing the dra
 
 ## Locally approved Playlist and audio operations
 
+FL-MCP normally infers the project file from the FL window title, which contains only the filename, then searches FL's configured project folders. If two copies share a name or the intended copy is outside those folders, that can select the wrong file. The bridge therefore also accepts an explicit absolute `.flp` path for read-only inspection and locally approved Playlist edits. The path is validated as an absolute FL Studio project path; it is never interpreted as a command. For edits, FL-MCP still requires the matching project name in the open FL window and waits for the specified file to be saved before changing it, so a different same-named copy will fail its save check rather than being edited.
+
 The bridge can inspect Playlist clips with a read-only call:
 
 ```json
@@ -130,7 +132,10 @@ The bridge can inspect Playlist clips with a read-only call:
   "task_id": "list-playlist-clips-01",
   "operation": "mcp_call",
   "tool": "fl_produce",
-  "arguments": { "action": "edit" }
+  "arguments": {
+    "action": "edit",
+    "template": "D:\\\\OneDrive\\\\Desktop\\\\fl bot\\\\fllll\\\\Project_1\\\\Project_1.flp"
+  }
 }
 ```
 
