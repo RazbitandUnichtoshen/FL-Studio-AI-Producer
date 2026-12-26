@@ -477,6 +477,18 @@ class FLStudio21ControllerTests(unittest.TestCase):
         source = ast.get_source_segment(self.source, function)
         self.assertIn('for kind in ("channels", "mixer", "patterns", "playlist", "plugins"):', source)
 
+    def test_summary_truncated_flag_requires_an_extra_row(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_summary"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn("rows, truncated = [], False", source)
+        self.assertLess(source.index("if len(rows) >= limit:"), source.index("rows.append(row)"))
+        self.assertIn('"truncated": truncated', source)
+        self.assertNotIn('"truncated": len(rows) >= limit', source)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
