@@ -1,7 +1,8 @@
 """GitHub task-queue bridge for the local FL-MCP service.
 
-The bridge accepts declarative read-only calls and narrowly allow-listed FL-MCP
- draft operations. It never executes shell commands or Python supplied by GitHub.
+The bridge accepts declarative read-only calls, constrained draft edits, and narrowly
+ allow-listed operations that require one-time local approval. It never executes shell
+ commands or Python supplied by GitHub.
 """
 from __future__ import annotations
 
