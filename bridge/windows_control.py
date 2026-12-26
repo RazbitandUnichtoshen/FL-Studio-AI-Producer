@@ -85,7 +85,7 @@ def _redact_output(value: str, token: str = "") -> str:
     if token:
         value = value.replace(token, "[REDACTED_GITHUB_TOKEN]")
     value = re.sub(
-        r"(?i)\\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\\b",
+        r"(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b",
         "[REDACTED_GITHUB_TOKEN]",
         value,
     )
@@ -113,7 +113,7 @@ def run_powershell_script(script: Any, timeout_seconds: Any = 45, github_token: 
         raise ValueError(f"timeout_seconds must be between 1 and {MAX_SCRIPT_TIMEOUT}.")
 
     encoded_command = base64.b64encode(script.encode("utf-16le")).decode("ascii")
-    executable = os.path.join(os.environ.get("SystemRoot", r"C:\\Windows"), "System32",
+    executable = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
                               "WindowsPowerShell", "v1.0", "powershell.exe")
     if not os.path.isfile(executable):
         executable = "powershell.exe"
@@ -132,7 +132,7 @@ def run_powershell_script(script: Any, timeout_seconds: Any = 45, github_token: 
         )
         output = process.stdout or ""
         if process.stderr:
-            output += ("\\n" if output else "") + process.stderr
+            output += ("\n" if output else "") + process.stderr
         output = _redact_output(output, github_token)[-MAX_OUTPUT:]
         exit_code = process.returncode
         timed_out = False
@@ -144,8 +144,8 @@ def run_powershell_script(script: Any, timeout_seconds: Any = 45, github_token: 
         if isinstance(stderr, bytes):
             stderr = stderr.decode("utf-8", "replace")
         output = _redact_output(
-            (stdout + ("\\n" if stdout and stderr else "") + stderr
-             + f"\\nTimed out after {timeout_seconds} seconds."),
+            (stdout + ("\n" if stdout and stderr else "") + stderr
+             + f"\nTimed out after {timeout_seconds} seconds."),
             github_token,
         )[-MAX_OUTPUT:]
         exit_code = None
@@ -161,7 +161,7 @@ def run_powershell_script(script: Any, timeout_seconds: Any = 45, github_token: 
         with REMOTE_AUDIT_LOG.open("a", encoding="utf-8") as log:
             log.write(
                 f"{started} task completed_at={finished} exit_code={exit_code} "
-                f"timed_out={timed_out} script_bytes={len(encoded_script)}\\n"
+                f"timed_out={timed_out} script_bytes={len(encoded_script)}\n"
             )
     except OSError:
         pass
