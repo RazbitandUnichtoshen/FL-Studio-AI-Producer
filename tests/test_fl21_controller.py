@@ -418,6 +418,30 @@ class FLStudio21ControllerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     idx(value, 0, 10, "index")
 
+    def test_piano_roll_compares_grouped_channel_indexes(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_roll"
+        )
+        calls = [
+            node for node in ast.walk(function)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_try"
+            and node.args
+            and isinstance(node.args[0], ast.Attribute)
+            and isinstance(node.args[0].value, ast.Name)
+            and node.args[0].value.id == "channels"
+            and node.args[0].attr == "selectedChannel"
+        ]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls[0].args), 3)
+        self.assertFalse(
+            isinstance(calls[0].args[-1], ast.Constant) and calls[0].args[-1].value is True,
+            "The previous selection must be returned in the same grouped index space as target.",
+        )
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
