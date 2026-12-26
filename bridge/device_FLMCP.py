@@ -2640,9 +2640,19 @@ def _op_peaks(r):
 
 
 def _op_markers(r):
-    for ticks, name in r["m"][:64]:
-        arrangement.addAutoTimeMarker(_idx(ticks, 0, 10**9, "time"), str(name)[:40])
-    return {"n": len(r["m"][:64])}
+    markers = r.get("m")
+    if not isinstance(markers, (list, tuple)) or len(markers) > 64:
+        raise ValueError("markers must be a list of at most 64 entries")
+    prepared = []
+    for item in markers:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            raise ValueError("each marker must contain [ticks, name]")
+        ticks = _idx(item[0], 0, 10**9, "time")
+        name = str(item[1])[:40]
+        prepared.append((ticks, name))
+    for ticks, name in prepared:
+        arrangement.addAutoTimeMarker(ticks, name)
+    return {"n": len(prepared)}
 
 
 def _op_note(r):
@@ -2992,26 +3002,42 @@ def _op_clip(r):
     act = str(r.get("a") or "").lower()
     if act not in ("copy", "paste", "cut", "delete", "duplicate"):
         raise ValueError("clip action must be copy, paste, cut, delete or duplicate")
-    sel_set = getattr(arrangement, "selectionSet", None)
-    sel_clr = getattr(arrangement, "selectionClear", None)
-    desel = getattr(playlist, "deselectAll", None)
-    bar_ticks = int(general.getRecPPB() or (general.getRecPPQ() * 4))
-    ui.showWindow(midi.widPlaylist)
-    _try(ui.setFocused, midi.widPlaylist)
+    dest_bars = []
+    if act in ("paste", "duplicate"):
+        dests = r.get("d")
+        if dests is None:
+            raise ValueError("%s needs destination bar(s)" % act)
+        if not isinstance(dests, (list, tuple)):
+            dests = [dests]
+        if not 1 <= len(dests) <= 64:
+            raise ValueError("destination bars must contain 1-64 entries")
+        dest_bars = [_num(b, 1, 100000, "dest_bar") for b in dests]
+    source_bars = None
     if act in ("copy", "cut", "delete", "duplicate"):
-        if sel_set is None:
-            raise ValueError("arrangement.selectionSet requires FL Studio 24.2+ (API v38+)")
         if r.get("s") is None or r.get("e") is None:
             raise ValueError("%s needs start and end bars" % act)
         s_bar = _num(r["s"], 1, 100000, "start")
         e_bar = _num(r["e"], 1, 100000, "end")
         if e_bar <= s_bar:
             raise ValueError("end bar must be greater than start bar")
+        source_bars = (s_bar, e_bar)
+    sel_set = getattr(arrangement, "selectionSet", None)
+    sel_clr = getattr(arrangement, "selectionClear", None)
+    desel = getattr(playlist, "deselectAll", None)
+    if source_bars is not None and sel_set is None:
+        raise ValueError("arrangement.selectionSet requires FL Studio 24.2+ (API v38+)")
+    bar_ticks = int(general.getRecPPB() or (general.getRecPPQ() * 4))
+    ui.showWindow(midi.widPlaylist)
+    _try(ui.setFocused, midi.widPlaylist)
+    if source_bars is not None:
         if desel is not None:
             _try(desel)
         if sel_clr is not None:
             _try(sel_clr)
-        sel_set(int(round((s_bar - 1.0) * bar_ticks)), int(round((e_bar - 1.0) * bar_ticks)))
+        sel_set(
+            int(round((source_bars[0] - 1.0) * bar_ticks)),
+            int(round((source_bars[1] - 1.0) * bar_ticks)),
+        )
         _save_undo("FL MCP: clip %s" % act)
         fpt = (
             midi.FPT_Copy
@@ -3020,16 +3046,10 @@ def _op_clip(r):
         )
         transport.globalTransport(fpt, 1)
     pastes = 0
-    if act in ("paste", "duplicate"):
-        dests = r.get("d")
-        if dests is None:
-            raise ValueError("%s needs destination bar(s)" % act)
-        if not isinstance(dests, (list, tuple)):
-            dests = [dests]
+    if dest_bars:
         if act == "paste":
             _save_undo("FL MCP: clip paste")
-        for b in dests[:64]:
-            bar = _num(b, 1, 100000, "dest_bar")
+        for bar in dest_bars:
             transport.setSongPos(int(round((bar - 1.0) * bar_ticks)), midi.SONGLENGTH_ABSTICKS)
             transport.globalTransport(midi.FPT_Paste, 1)
             pastes += 1
