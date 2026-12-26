@@ -35,6 +35,10 @@
 - [ ] Add bridge-side audit logging and rollback handling.
 
 ## Phase 3 — Audio and vocals
+- [x] Add a non-destructive one-click export of saved-project mixer stems to WAV, with an automatically prepared ZIP in the local audio_exports folder.
+- [x] Add an app action to open the exported-audio folder.
+- [ ] Verify split-mixer rendering on the user's FL Studio 21.2.2 installation.
+- [ ] Add a secure direct audio handoff into the ChatGPT conversation; current GitHub queue cannot deliver playable binary attachments.
 - [ ] Test audio clip placement, slicing, trimming and time/pitch processing.
 - [ ] Add vocal workflows for pitch and formant shifting using free plugins.
 - [ ] Add effect-chain and parameter automation workflows.
