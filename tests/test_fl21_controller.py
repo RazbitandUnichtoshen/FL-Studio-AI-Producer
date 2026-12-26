@@ -497,9 +497,9 @@ class FLStudio21ControllerTests(unittest.TestCase):
         }
         steps = ast.get_source_segment(self.source, functions["_op_steps"])
         roll = ast.get_source_segment(self.source, functions["_op_roll"])
-        self.assertIn('_idx(p, 1, patterns.patternMax(), "pattern")', steps)
+        self.assertIn('_idx(r.get("p") or 0, 0, patterns.patternMax(), "pattern")', steps)
         self.assertIn('_idx(r.get("c", -1), -1, channels.channelCount() - 1, "channel")', roll)
-        self.assertIn('_idx(p, 1, patterns.patternMax(), "pattern")', roll)
+        self.assertIn('_idx(r.get("p") or 0, 0, patterns.patternMax(), "pattern")', roll)
         self.assertNotIn('int(r.get("p") or 0)', steps)
         self.assertNotIn('int(r.get("c", -1))', roll)
 
