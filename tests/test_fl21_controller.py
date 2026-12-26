@@ -576,6 +576,19 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn('_last["body"] = b""', source)
         self.assertIn('_last["full"] = b""', source)
 
+    def test_eq_prevalidates_all_values_before_undo_or_any_write(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_eq"
+        )
+        source = ast.get_source_segment(self.source, function)
+        undo_at = source.index('_save_undo("FL MCP: eq %d" % i)')
+        self.assertLess(source.index('_num(r["f"], 20, 20000, "frequency")'), undo_at)
+        self.assertLess(source.index('_num(r["g"], -24, 24, "gain")'), undo_at)
+        self.assertLess(source.index('_num(r["w"], 0, 1, "bandwidth")'), undo_at)
+        self.assertLess(source.index("width = None if r.get"), undo_at)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
