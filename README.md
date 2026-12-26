@@ -47,7 +47,7 @@ The bridge now supports read-only inspection plus staged edits through FL-MCP dr
 
 ## Windows setup prototype
 
-The installer downloads `uv`, installs a managed Python 3.12 runtime and upstream `fl-mcp[audio]`. It does not install Python system-wide. See [bridge setup](docs/BRIDGE.md). The installer and bridge have not yet been tested on the user's PC.
+The installer downloads `uv`, installs a managed Python 3.12 runtime and upstream `fl-mcp[audio]`, and adds a **Kitan AI Studio** desktop shortcut. The WPF shell controls the local agent, checks the FL-MCP endpoint, displays the GitHub pending-queue count and latest result filename, and tails local logs. FL-MCP's own Studio remains responsible for DAW-specific controls. It does not install Python system-wide. See [bridge setup](docs/BRIDGE.md). The shell and installer have not yet been tested on the user's PC.
 
 ## License
 
