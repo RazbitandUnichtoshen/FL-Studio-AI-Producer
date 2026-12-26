@@ -109,10 +109,51 @@ The approval is one-use and expires after 30 minutes. The approval command fetch
 
 The local approval command must be run on the Windows PC after reviewing the draft. It requires the local GitHub config/token so it can hash the exact pending task. A GitHub task alone cannot authorize Apply.
 
+## Locally approved Playlist and audio operations
+
+The bridge can inspect Playlist clips with a read-only call:
+
+```json
+{
+  "schema_version": 1,
+  "task_id": "list-playlist-clips-01",
+  "operation": "mcp_call",
+  "tool": "fl_produce",
+  "arguments": { "action": "edit" }
+}
+```
+
+To change the open project's audio or pattern clips, queue an `approved_call` using `fl_produce action=edit`. The plan is inline JSON and supports only `move`, `trim`, `split`, `mute`, `remove`, `copy` and `place`. Example (clip numbers must come from the latest listing):
+
+```json
+{
+  "schema_version": 1,
+  "task_id": "split-vocal-clip-01",
+  "operation": "approved_call",
+  "tool": "fl_produce",
+  "arguments": {
+    "action": "edit",
+    "plan": "[{\\"op\\":\\"split\\",\\"clip\\":1,\\"at\\":8},{\\"op\\":\\"move\\",\\"clip\\":2,\\"at\\":12,\\"track\\":4}]"
+  }
+}
+```
+
+Before the task runs, approve its exact contents locally:
+
+```bat
+%APPDATA%\\FLStudioAIProducer\\Approve-Draft.cmd split-vocal-clip-01
+```
+
+The one-time approval expires after 30 minutes and is bound to the task hash. FL-MCP's Playlist editor creates a project backup, verifies the changed clips, then reloads the project; its result includes the backup and an undo/restore command. This operation cannot be staged in FL-MCP draft mode because the editor saves and reloads the project.
+
+For offline vocal/sample chopping, `approved_call` also permits only `fl_audio action=chop`. It accepts an absolute local audio-file path and a bounded recipe; it writes a new WAV in FL-MCP's local chops export folder and does not overwrite the source. It does not upload audio to GitHub. The generated WAV can then be imported into FL Studio and arranged with Playlist clip edits.
+
+The agent deliberately does not expose arbitrary `fl_call`, shell, PowerShell, filesystem operations, arbitrary plugin loading, or unrestricted FL-MCP tools.
+
 ## Safety boundary
 
 - Read-only `mcp_call` tasks still permit only `fl_status` and `fl_list`.
-- Draft edits are limited to `fl_notes`, `fl_steps`, `fl_set` and `fl_param`; no arbitrary MCP calls, shell, PowerShell, Python or file-system commands.
+- Draft edits are limited to `fl_notes`, `fl_steps`, `fl_set` and `fl_param`. Separate locally approved calls are limited to the validated Playlist clip editor and offline audio chop; no arbitrary MCP calls, shell, PowerShell, Python or file-system commands.
 - `fl_notes` cannot remotely trigger immediate apply, clear the whole note queue or play a live preview.
 - FL-MCP draft mode holds supported edits until Apply. Its apply operation creates one undo checkpoint and stops on the first failure, leaving remaining edits staged.
 - Pending entries must match the exact `<queue_root>/tasks/pending/<task_id>.json` path. Task IDs, argument keys, list sizes and task/result byte sizes are bounded.
