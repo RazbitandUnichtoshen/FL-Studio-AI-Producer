@@ -503,6 +503,20 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertNotIn('int(r.get("p") or 0)', steps)
         self.assertNotIn('int(r.get("c", -1))', roll)
 
+    def test_plugin_parameter_and_preset_pagination_uses_strict_indexes(self):
+        tree = ast.parse(self.source)
+        functions = {
+            node.name: node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+        }
+        preset_names = ast.get_source_segment(self.source, functions["_preset_names"])
+        preset = ast.get_source_segment(self.source, functions["_op_preset"])
+        param = ast.get_source_segment(self.source, functions["_op_param"])
+        self.assertIn('_idx(start, 0, total, "start")', preset_names)
+        self.assertIn('_idx(steps or 0, -total, total, "steps")', preset)
+        self.assertIn('_idx(r.get("st") or 0, 0, count, "start")', param)
+        self.assertNotIn('int(r.get("st") or 0)', param)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
