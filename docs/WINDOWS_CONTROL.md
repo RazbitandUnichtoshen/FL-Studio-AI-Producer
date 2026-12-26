@@ -2,10 +2,7 @@
 
 ## Current remote actions
 
-The local bridge accepts a dedicated `windows_action` task. It does **not**
-accept PowerShell text, shell commands, executable paths, arguments, or Python
-code from GitHub. Each request selects one fixed action implemented in
-`bridge/windows_control.py`.
+The local bridge accepts fixed `windows_action` diagnostics and, when explicitly enabled in Kitan AI Studio, `powershell` tasks. PowerShell scripts are authored by ChatGPT and transported through the existing private GitHub queue; the local agent executes them as the logged-in user.
 
 Example task document:
 
@@ -31,18 +28,23 @@ mechanism. The agent acknowledges a task only after publishing its result.
 
 ## Security boundaries
 
-- No arbitrary command execution and no `shell=True`.
-- No command, executable, path, or argument values are accepted from the task.
-- Each action has a fixed implementation and a timeout.
-- Output is capped at 16 KB per action.
-- Existing private-repository enforcement remains mandatory.
-- These initial actions are diagnostic and read-only. They do not install
-  software, edit user files, change Windows settings, or control the desktop.
+- Remote PowerShell is disabled by default; the user must explicitly enable it in the desktop app.
+- Scripts run as the current Windows user, never elevated, with `shell=False`.
+- Script size is capped at 16 KB; execution timeout at 120 seconds; returned output at 16 KB.
+- The agent writes a local audit record without storing the script body.
+- The queue repository must remain private; the agent refuses public queue repositories.
+- PowerShell is a general-purpose execution capability. Enabling it allows scripts to modify files and settings accessible to the current user; enable it only for a trusted private queue.
 
-## Planned next stage
+## Task format
 
-The desktop UI will expose the allow-listed actions and show their results.
-Lifecycle actions (start/stop/restart) will be added separately with explicit
-local safeguards. Any future write-capable operation must have its own narrow
-allow-list and a local confirmation step. A generic PowerShell console is
-intentionally out of scope.
+```json
+{
+  "schema_version": 1,
+  "task_id": "inspect-agent-001",
+  "operation": "powershell",
+  "script": "Get-Process FL64 -ErrorAction SilentlyContinue | Select-Object ProcessName,Id",
+  "timeout_seconds": 30
+}
+```
+
+The result returns stdout/stderr, exit code and timeout status. ChatGPT can use the result to create the next diagnostic or repair task.
