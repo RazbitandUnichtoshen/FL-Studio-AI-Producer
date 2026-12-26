@@ -330,6 +330,25 @@ class AgentSingletonTests(unittest.TestCase):
                 second = acquire_agent_lock()
                 second.close()
 
+
+    def test_approved_vocal_effect_loading_is_narrowly_allowlisted(self):
+        self.assertEqual(validate_approved_call("fl_ui", {"action": "load", "query": "Pitcher", "index": 1}),
+                         {"action": "load", "query": "Pitcher", "index": 1})
+        with self.assertRaises(ValueError):
+            validate_approved_call("fl_ui", {"action": "load", "query": "unknown plugin", "index": 1})
+        with self.assertRaises(ValueError):
+            validate_approved_call("fl_ui", {"action": "key", "keys": "ENTER"})
+        with self.assertRaises(ValueError):
+            validate_approved_call("fl_ui", {"action": "load", "query": "Pitcher", "index": 0})
+
+    def test_approved_vocal_chain_is_fixed_to_insert_one(self):
+        args = {"action": "chain", "track": 1, "role": "lead", "apply": True}
+        self.assertEqual(validate_approved_call("fl_mix", args), args)
+        with self.assertRaises(ValueError):
+            validate_approved_call("fl_mix", {"action": "fix", "apply": True})
+        with self.assertRaises(ValueError):
+            validate_approved_call("fl_mix", {"action": "chain", "track": 0, "role": "lead", "apply": True})
+
 if __name__ == "__main__":
     unittest.main()
 
