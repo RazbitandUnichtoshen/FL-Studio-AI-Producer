@@ -52,6 +52,7 @@ $ui.RemotePowerShell.Add_Click({
             [System.Text.UTF8Encoding]::new($false)
         )
         $ui.Footer.Text = if ($enable) { "Удалённый PowerShell включён" } else { "Удалённый PowerShell выключен" }
+        if (Get-Agent) { $ui.Footer.Text += " • перезапусти агента для применения" }
         $ui.Log.AppendText([Environment]::NewLine + "[$(Get-Date -Format HH:mm:ss)] Remote PowerShell: $enable")
     } catch {
         $ui.RemotePowerShell.IsChecked = -not $enable
