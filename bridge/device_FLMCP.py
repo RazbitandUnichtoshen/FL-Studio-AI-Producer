@@ -6,9 +6,9 @@ Answers requests from the fl-mcp server. Messages are JSON documents framed as M
 (7 bits per message): BEGIN(id) DATA(byte)... SUM_A SUM_B. Requests use MIDI channel 15,
 responses channel 16. Only an allowlisted set of FL API modules is reachable.
 
-A long request or answer travels as a file in this script's folder instead, and the MIDI frame
-only names its length and checksum. Where FL does not let the script write there, everything
-stays on MIDI.
+This FL Studio 21 compatibility fork uses MIDI-only transport. File transfer is deliberately
+disabled because the embedded Python runtime may not expose the required file-system modules
+or permissions; oversized requests and responses are rejected or must be paginated.
 """
 
 import sys
