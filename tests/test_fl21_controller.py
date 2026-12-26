@@ -589,6 +589,19 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertLess(source.index('_num(r["w"], 0, 1, "bandwidth")'), undo_at)
         self.assertLess(source.index("width = None if r.get"), undo_at)
 
+    def test_ui_key_sequences_are_fully_validated_before_pressing(self):
+        tree = ast.parse(self.source)
+        functions = {
+            node.name: node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+        }
+        ui_source = ast.get_source_segment(self.source, functions["_op_ui"])
+        valid_source = ast.get_source_segment(self.source, functions["_valid_key"])
+        self.assertIn("keys = [_valid_key(k) for k in keys]", ui_source)
+        self.assertLess(ui_source.index("keys = [_valid_key(k) for k in keys]"), ui_source.index("_press(k)"))
+        self.assertIn("if not isinstance(keys, (list, tuple)):", ui_source)
+        self.assertIn("1 <= int(name[1:]) <= 12", valid_source)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
