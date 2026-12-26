@@ -795,6 +795,20 @@ class FLStudio21ControllerTests(unittest.TestCase):
         namespace["_on_midi"](event)
         self.assertTrue(event.handled, "our protocol CCs must still be consumed")
 
+        event = Event()
+        event.status = 0xB0
+        event.midiChan = 0
+        event.data1 = 102
+        namespace["_on_midi"](event)
+        self.assertFalse(event.handled, "reserved CC numbers on unrelated channels must pass through")
+
+        event = Event()
+        event.status = 0xBF
+        event.midiChan = 15
+        event.data1 = 102
+        namespace["_on_midi"](event)
+        self.assertTrue(event.handled, "protocol response-channel echoes must be consumed")
+
     def test_on_idle_keeps_pending_mute_repairs_after_transient_error(self):
         tree = ast.parse(self.source)
         function = next(
@@ -828,6 +842,7 @@ class FLStudio21ControllerTests(unittest.TestCase):
         exec(compile(ast.Module(body=[error, parser], type_ignores=[]), "json_parser.py", "exec"), namespace)
         with self.assertRaisesRegex(ValueError, "Invalid control character"):
             namespace["_JsonParser"]('"bad\\nline"'.replace("\\n", "\n")).parse()
+        self.assertEqual(namespace["_JsonParser"]('"good\\nline"').parse(), "good\nline")
 
 
 if __name__ == "__main__":
