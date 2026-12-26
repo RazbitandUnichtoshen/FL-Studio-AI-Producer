@@ -845,6 +845,9 @@ def _project_loaded():
     """Another project is open: nothing recorded about the last one applies to it."""
     _journal["rows"] = []
     _journal["seen"] = None
+    _last["request"] = None
+    _last["body"] = b""
+    _last["full"] = b""
     _mutes.clear()  # a mute still waiting belongs to the project that was closed
     _feed["e"] += 1
     _feed["at"] = {"project": _feed["e"]}
