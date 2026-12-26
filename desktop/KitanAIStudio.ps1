@@ -111,7 +111,7 @@ function Submit-WindowsAction([string]$Action) {
         $bytes = [Text.Encoding]::UTF8.GetBytes($json)
         $body = @{ message="Kitan AI Studio: request $Action"; content=[Convert]::ToBase64String($bytes); branch=[string]$cfg.branch } | ConvertTo-Json -Compress
         $headers = @{ Authorization="Bearer $($cfg.github_token)"; Accept="application/vnd.github+json"; "X-GitHub-Api-Version"="2022-11-28"; "User-Agent"="Kitan-AI-Studio" }
-        $path = [Uri]::EscapeDataString("$root/tasks/pending/$taskId.json")
+        $path = ([Uri]::EscapeDataString("$root/tasks/pending/$taskId.json") -replace "%2F","/")
         Invoke-RestMethod -Method Put -Uri "https://api.github.com/repos/$repo/contents/$path" -Headers $headers -Body $body -ContentType "application/json" -TimeoutSec 10 | Out-Null
         $ui.Footer.Text = "Задача отправлена: $taskId"
         $ui.Log.AppendText([Environment]::NewLine + "[$(Get-Date -Format HH:mm:ss)] Отправлена диагностика: $Action")
