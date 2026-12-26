@@ -16,6 +16,12 @@ The bridge now supports read-only inspection plus staged edits through FL-MCP dr
 - **This repository:** public source code, docs and installer.
 - **Transport:** outbound GitHub HTTPS polling. GitHub Actions and self-hosted runners are not required.
 
+## Audio handoff (first implementation)
+
+Kitan AI Studio now has a one-click **Export mixer stems for analysis** task. It asks the pinned FL-MCP adapter to render the last saved FL Studio project as WAV stems (one per mixer insert), then packages the stems into a ZIP under `%APPDATA%\FLStudioAIProducer\audio_exports`. The app can open that folder. This is non-destructive and does not alter the FLP.
+
+This first handoff requires the project to have been saved in FL Studio. It exports mixer inserts, not each Playlist lane independently. FL Studio 21's MIDI scripting API does not expose raw audio clip samples. The ZIP is prepared locally; it is not silently uploaded to ChatGPT. To let ChatGPT listen to the audio, attach that ZIP in the chat. Automatic audio transfer into the conversation is not available through the current GitHub queue.
+
 ## Planned capabilities
 
 1. Inspect the active FL Studio project, channels, mixer, plugins and transport.
