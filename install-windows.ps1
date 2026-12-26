@@ -42,10 +42,10 @@ if (-not (Test-Path $FlMcp)) { throw "FL-MCP was installed, but fl-mcp.exe was n
 
 $BridgeSource = Join-Path $PSScriptRoot "bridge\agent.py"
 $GuiSource = Join-Path $PSScriptRoot "desktop\KitanAIStudio.ps1"
-if (-not (Test-Path $BridgeSource)) { throw "Run this installer from the extracted FL-Studio-AI-Producer repository folder." }
+if (-not (Test-Path $BridgeSource)) { throw "Run this installer from the extracted FL-Studio-AI-Producer repository folder." }`nif (-not (Test-Path $WindowsControlSource)) { throw "Windows control module is missing: $WindowsControlSource" }
 if (-not (Test-Path $GuiSource)) { throw "Kitan AI Studio desktop shell is missing: $GuiSource" }
 New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
-Copy-Item $BridgeSource (Join-Path $AppDir "agent.py") -Force
+Copy-Item $BridgeSource (Join-Path $AppDir "agent.py") -Force`nCopy-Item $WindowsControlSource (Join-Path $AppDir "windows_control.py") -Force
 Copy-Item $GuiSource (Join-Path $AppDir "KitanAIStudio.ps1") -Force
 
 $ConfigPath = Join-Path $AppDir "config.json"
