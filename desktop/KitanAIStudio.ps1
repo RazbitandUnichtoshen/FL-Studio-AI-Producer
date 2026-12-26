@@ -22,7 +22,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 <Button x:Name="Studio" Content="Открыть FL-MCP Studio" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
 <Button x:Name="Settings" Content="Настройки подключения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
 <Button x:Name="Folder" Content="Папка приложения" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/>
-<Button x:Name="Refresh" Content="Обновить статус" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,15"/>
+<Button x:Name="Refresh" Content="Обновить статус" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,8"/><Button x:Name="OpenResult" Content="Открыть файл результата" Height="38" Background="#292C3A" Foreground="White" BorderBrush="#3A3D4D" Margin="0,0,0,15" IsEnabled="False"/>
 <Border Background="#222432" CornerRadius="8" Padding="10"><TextBlock Text="Изменения сначала проходят через черновик. Применение требует отдельного подтверждения на этом ПК." TextWrapping="Wrap" FontSize="12" Foreground="#B5B8C8"/></Border></StackPanel></Border>
 <Border Grid.Column="1" Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="7,0,0,0"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><DockPanel Margin="0,0,0,9"><TextBlock Text="ЖУРНАЛ РАБОТЫ" FontSize="11" Foreground="#8E93A8"/><Button x:Name="Clear" Content="Очистить экран" DockPanel.Dock="Right" Padding="8,3" Background="#292C3A" Foreground="White"/></DockPanel><TextBox x:Name="Log" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#11131B" Foreground="#C9CDDA" BorderBrush="#303344" FontFamily="Consolas" FontSize="12" Padding="9"/></Grid></Border></Grid>
 <DockPanel Grid.Row="3" Margin="2,13,2,0"><TextBlock Text="Kitan AI Studio" Foreground="#666B80" FontSize="11"/><TextBlock x:Name="Footer" Text="Локальный режим" Foreground="#85899B" FontSize="11" HorizontalAlignment="Right"/></DockPanel>
@@ -31,7 +31,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 '@
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in @("AgentStatus","QueueStatus","ResultStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","Clear","Log","Footer")) { $ui[$n] = $Window.FindName($n) }
+foreach ($n in @("AgentStatus","QueueStatus","ResultStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","OpenResult","Clear","Log","Footer")) { $ui[$n] = $Window.FindName($n) }
 
 function Get-Agent {
     if (-not (Test-Path $PidFile)) { return $null }
@@ -73,6 +73,8 @@ $ui.Settings.Add_Click({ Start-Process notepad.exe -ArgumentList ('"'+$Config+'"
 $ui.Folder.Add_Click({ Start-Process explorer.exe -ArgumentList ('"'+$AppDir+'"') })
 
 function Update-Queue {
+    $script:LatestResultUrl = $null
+    $ui.OpenResult.IsEnabled = $false
     try {
         $cfg = Get-Content $Config -Raw | ConvertFrom-Json
         if (-not $cfg.github_token -or $cfg.github_token -like "PASTE_*") { throw "Token not configured" }
@@ -87,7 +89,7 @@ function Update-Queue {
         try {
             $results = Invoke-RestMethod -Method Get -Uri "$base/results?ref=$branch" -Headers $headers -TimeoutSec 5
             $latest = @($results | Where-Object { $_.type -eq "file" -and $_.name -like "*.json" } | Sort-Object name -Descending | Select-Object -First 1)
-            if ($latest.Count -gt 0) { $ui.ResultStatus.Text = "Файл результата: $($latest[0].name)" }
+            if ($latest.Count -gt 0) { $ui.ResultStatus.Text = "Файл результата: $($latest[0].name)"; $script:LatestResultUrl = [string]$latest[0].html_url; $ui.OpenResult.IsEnabled = [bool]$script:LatestResultUrl }
             else { $ui.ResultStatus.Text = "Файлы результатов: нет" }
         } catch { $ui.ResultStatus.Text = "Файлы результатов: недоступны" }
     } catch {
@@ -97,6 +99,7 @@ function Update-Queue {
 }
 
 $ui.Refresh.Add_Click({ Refresh-UI; Update-Queue; $ui.Footer.Text="Обновлено: $(Get-Date -Format HH:mm:ss)" })
+$ui.OpenResult.Add_Click({ if ($script:LatestResultUrl) { Start-Process $script:LatestResultUrl } })
 $ui.Clear.Add_Click({ $ui.Log.Clear() })
 $timer=New-Object Windows.Threading.DispatcherTimer
 $timer.Interval=[TimeSpan]::FromSeconds(2)
