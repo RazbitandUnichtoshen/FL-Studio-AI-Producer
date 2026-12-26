@@ -328,6 +328,28 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn("if callable(fn):\\n            fn(float(bpm))", tempo)
         self.assertIn("if callable(fn):\\n        fn(i, slot, float(val), midi.PIM_None)", plugin_mix)
 
+    def test_plugin_wrapper_preserves_unknown_readback_without_crashing(self):
+        tree = ast.parse(self.source)
+        functions = {
+            node.name: node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+        }
+        source = ast.get_source_segment(self.source, functions["_set_wrapper"])
+        self.assertIn('None if got is None else _r(got)', source)
+        self.assertIn('"Unknown" if got is None', source)
+        self.assertIn('None if got is None else (1.0 if got else 0.0)', source)
+
+    def test_parameter_search_restores_original_value_on_late_failure(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_solve_param"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn("except Exception:", source)
+        self.assertIn("_try(plugins.setParamValue, start, p, i, slot, midi.PIM_None, glob)", source)
+        self.assertLess(source.rindex("except Exception:"), source.rindex("return abs(v_best - want)"))
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
