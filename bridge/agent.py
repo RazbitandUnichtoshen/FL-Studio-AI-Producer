@@ -374,10 +374,10 @@ def validate_approved_call(tool: Any, args: Any) -> dict[str, Any]:
     if tool == "fl_ui":
         if set(args) - {"action", "query", "index"} or args.get("action") != "load":
             raise ValueError("Approved fl_ui calls may only load one allow-listed stock effect.")
-        allowed_plugins = {"Pitcher", "Fruity Parametric EQ 2", "Fruity Limiter", "Fruity Reeverb 2", "Fruity Delay 3"}
+        allowed_plugins = {"Pitcher", "MAutoPitch", "Fruity Parametric EQ 2", "Fruity Limiter", "Fruity Reeverb 2", "Fruity Delay 3"}
         query = args.get("query")
         if not isinstance(query, str) or query not in allowed_plugins:
-            raise ValueError("Only Pitcher, Fruity Parametric EQ 2, Fruity Limiter, Fruity Reeverb 2 and Fruity Delay 3 may be loaded remotely.")
+            raise ValueError("Only Pitcher, MAutoPitch, Fruity Parametric EQ 2, Fruity Limiter, Fruity Reeverb 2 and Fruity Delay 3 may be loaded remotely.")
         index = args.get("index")
         if isinstance(index, bool) or not isinstance(index, int) or index != 1:
             raise ValueError("Vocal effects may only be loaded onto mixer Insert 1.")
