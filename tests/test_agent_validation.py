@@ -224,7 +224,7 @@ class AudioExportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(call.await_args.args[2]["action"], "render")
         self.assertEqual(call.await_args.args[2]["fmt"], "wav")
         self.assertIs(call.await_args.args[2]["split_mixer"], True)
-        self.assertTrue(call.await_args.args[2]["out_dir"].endswith("audio_exports/audio-job-01"))
+        self.assertEqual(Path(call.await_args.args[2]["out_dir"]).parts[-2:], ("audio_exports", "audio-job-01"))
         archive = Path(temp_dir) / "audio_exports" / "audio-job-01.zip"
         self.assertTrue(archive.is_file())
         import zipfile
