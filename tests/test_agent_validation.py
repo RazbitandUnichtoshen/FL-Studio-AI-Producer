@@ -465,7 +465,7 @@ class RemoteUIButtonTests(unittest.IsolatedAsyncioTestCase):
 
 
 
-class ApprovedAudioAndPlaylistTests(unittest.TestCase):
+class ApprovedAudioAndPlaylistTests(unittest.IsolatedAsyncioTestCase):
     def test_read_only_playlist_clip_listing_is_allowed(self):
         self.assertEqual(validate_readonly_call("fl_produce", {"action": "edit"}), {"action": "edit"})
         with self.assertRaises(ValueError):
