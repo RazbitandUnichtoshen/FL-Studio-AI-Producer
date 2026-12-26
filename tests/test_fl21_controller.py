@@ -540,6 +540,16 @@ class FLStudio21ControllerTests(unittest.TestCase):
         self.assertIn('_idx(r.get("s") or 0, 0, 100000, "start")', source)
         self.assertNotIn('int(r.get("s") or 0)', source)
 
+    def test_last_tweaked_event_id_uses_strict_integer_validation(self):
+        tree = ast.parse(self.source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "_op_link"
+        )
+        source = ast.get_source_segment(self.source, function)
+        self.assertIn('_idx(r.get("eid") if r.get("eid") is not None else 2147483647, 0, 2147483647, "event_id")', source)
+        self.assertNotIn('int(r.get("eid"))', source)
+
     def test_api30_route_calls_do_not_pass_api36_update_ui_argument(self):
         tree = ast.parse(self.source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
