@@ -191,3 +191,8 @@ The follow-up call-site pass checked optional-argument positions as well as API 
 - `transport.setSongPos(position, SONGLENGTH_ABSTICKS)` uses the API-4 mode argument. `mixer.setCurrentTempo` is API 38 and is only called after a callable-feature check; API 30 falls back to `general.processRECEvent(REC_Tempo, ...)`.
 
 No unsupported optional-argument position was found in these call sites. CI run 118 passed after the import allowlist change. The remaining uncertainty is host-specific behavior, which requires the user's FL Studio 21.2.2 session; a static signature match cannot establish that the MIDI controller is loaded or that a particular plugin behaves correctly.
+
+
+### MIDI controller coexistence and retry handling
+
+The FL21 controller consumes only its four reserved framing CC numbers (102–105) on the configured request/response channels. Other CC messages on those channels are left unhandled so FL Studio's normal MIDI mappings can receive them. A transient exception while settling a delayed mixer-mute write no longer clears the pending repair queue; the controller retries it on the next idle tick. The embedded JSON parser also rejects unescaped control characters inside strings, matching strict JSON syntax.
