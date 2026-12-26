@@ -30,7 +30,7 @@ MAX_RESULT_BYTES = 200_000
 # Read tools run immediately. Edit tools are permitted only inside FL-MCP draft mode.
 ALLOWED_TOOLS = {"fl_status", "fl_list", "fl_produce"}
 DRAFT_TOOLS = {"fl_notes", "fl_steps", "fl_set", "fl_param"}
-APPROVED_TOOLS = {"fl_produce", "fl_audio"}
+APPROVED_TOOLS = {"fl_produce", "fl_audio", "fl_ui", "fl_mix"}
 APPROVAL_TTL_SECONDS = 30 * 60
 APPROVAL_DIR = APP_DIR / "approvals"
 
@@ -305,7 +305,7 @@ def validate_readonly_call(tool: Any, args: Any) -> dict[str, Any]:
 
 
 def validate_approved_call(tool: Any, args: Any) -> dict[str, Any]:
-    """Allow only backed-up Playlist clip edits or non-destructive offline audio chops."""
+    """Allow backed-up Playlist edits, offline chops, and narrowly scoped vocal FX setup."""
     if tool not in APPROVED_TOOLS:
         raise ValueError(f"Tool is not permitted for locally approved calls: {tool!r}.")
     if not isinstance(args, dict):
@@ -369,6 +369,25 @@ def validate_approved_call(tool: Any, args: Any) -> dict[str, Any]:
             if op["op"] == "place" and not {"at", "length", "track"} <= set(op):
                 raise ValueError(f"Playlist operation {number} place needs at, length and track.")
         args["plan"] = json.dumps(ops, ensure_ascii=False, separators=(",", ":"))
+        return args
+
+    if tool == "fl_ui":
+        if set(args) - {"action", "query", "index"} or args.get("action") != "load":
+            raise ValueError("Approved fl_ui calls may only load one allow-listed stock effect.")
+        allowed_plugins = {"Pitcher", "Fruity Parametric EQ 2", "Fruity Limiter", "Fruity Reeverb 2", "Fruity Delay 3"}
+        query = args.get("query")
+        if query not in allowed_plugins:
+            raise ValueError("Only Pitcher, Fruity Parametric EQ 2, Fruity Limiter, Fruity Reeverb 2 and Fruity Delay 3 may be loaded remotely.")
+        index = args.get("index")
+        if isinstance(index, bool) or not isinstance(index, int) or index != 1:
+            raise ValueError("Vocal effects may only be loaded onto mixer Insert 1.")
+        return args
+
+    if tool == "fl_mix":
+        if set(args) - {"action", "track", "role", "apply"}:
+            raise ValueError("Approved fl_mix calls accept only action, track, role and apply.")
+        if args.get("action") != "chain" or args.get("track") != 1 or args.get("role") != "lead" or args.get("apply") is not True:
+            raise ValueError("Approved fl_mix calls may only apply the lead chain to mixer Insert 1.")
         return args
 
     allowed = {"action", "path", "ops", "bpm"}
