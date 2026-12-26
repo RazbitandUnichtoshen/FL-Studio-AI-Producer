@@ -273,3 +273,31 @@ class AgentSingletonTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WindowsActionTests(unittest.TestCase):
+    def test_windows_actions_are_allowlisted(self):
+        from bridge.windows_control import run_windows_action
+
+        with self.assertRaises(ValueError):
+            run_windows_action("powershell -Command Remove-Item")
+        with self.assertRaises(ValueError):
+            run_windows_action({"action": "system_status"})
+
+    def test_fixed_actions_never_use_shell(self):
+        from bridge.windows_control import _run
+
+        with patch("bridge.windows_control.subprocess.run") as run:
+            run.return_value = SimpleNamespace(returncode=0, stdout="ok", stderr="")
+            result = _run(["powershell.exe", "-NoProfile"], 5)
+        self.assertEqual(result, {"exit_code": 0, "output": "ok"})
+        self.assertIs(run.call_args.kwargs["shell"], False)
+        self.assertEqual(run.call_args.kwargs["timeout"], 5)
+
+    def test_action_output_is_bounded(self):
+        from bridge.windows_control import _run
+
+        with patch("bridge.windows_control.subprocess.run") as run:
+            run.return_value = SimpleNamespace(returncode=0, stdout="x" * 30000, stderr="")
+            result = _run(["fixed-tool"])
+        self.assertLessEqual(len(result["output"]), 16000)
