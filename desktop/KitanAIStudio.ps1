@@ -13,7 +13,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 <Grid Margin="22"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 <DockPanel Grid.Row="0" Margin="0,0,0,18"><StackPanel><TextBlock Text="KITAN AI STUDIO" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="FL Studio control center" Foreground="#8E93A8" Margin="1,4,0,0"/></StackPanel><Border DockPanel.Dock="Right" Background="#202231" CornerRadius="9" Padding="12,8" VerticalAlignment="Center"><TextBlock Text="LOCAL BRIDGE  •  FL STUDIO 21" FontSize="11" Foreground="#B6B9C9"/></Border></DockPanel>
 <Grid Grid.Row="1" Margin="0,0,0,16"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-<Border Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="0,0,7,0"><StackPanel><TextBlock Text="LOCAL AGENT" FontSize="11" Foreground="#8E93A8"/><TextBlock x:Name="AgentStatus" Text="Проверка..." FontSize="20" FontWeight="SemiBold" Margin="0,7,0,0"/></StackPanel></Border>
+<Border Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="0,0,7,0"><StackPanel><TextBlock Text="LOCAL AGENT" FontSize="11" Foreground="#8E93A8"/><TextBlock x:Name="AgentStatus" Text="Проверка..." FontSize="20" FontWeight="SemiBold" Margin="0,7,0,0"/><TextBlock x:Name="QueueStatus" Text="Очередь: проверка..." Foreground="#B8BBCB" FontSize="12" Margin="0,7,0,0"/><TextBlock x:Name="ResultStatus" Text="Последний результат: —" Foreground="#8E93A8" FontSize="11" Margin="0,3,0,0"/></StackPanel></Border>
 <Border Grid.Column="1" Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="7,0,0,0"><StackPanel><TextBlock Text="FL STUDIO / MCP" FontSize="11" Foreground="#8E93A8"/><TextBlock x:Name="McpStatus" Text="Проверка..." FontSize="20" FontWeight="SemiBold" Margin="0,7,0,0"/><TextBlock x:Name="Endpoint" Foreground="#8E93A8" FontSize="11" Margin="0,3,0,0"/></StackPanel></Border></Grid>
 <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 <Border Background="#1A1C27" BorderBrush="#303344" BorderThickness="1" CornerRadius="11" Padding="15" Margin="0,0,7,0"><StackPanel><TextBlock Text="УПРАВЛЕНИЕ" FontSize="11" Foreground="#8E93A8" Margin="0,0,0,13"/>
@@ -31,7 +31,7 @@ if (-not (Test-Path $Runtime.uv) -or -not (Test-Path $Runtime.python)) { throw "
 '@
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in @("AgentStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","Clear","Log","Footer")) { $ui[$n] = $Window.FindName($n) }
+foreach ($n in @("AgentStatus","QueueStatus","ResultStatus","McpStatus","Endpoint","Start","Stop","Studio","Settings","Folder","Refresh","Clear","Log","Footer")) { $ui[$n] = $Window.FindName($n) }
 
 function Get-Agent {
     if (-not (Test-Path $PidFile)) { return $null }
@@ -67,12 +67,40 @@ $ui.Stop.Add_Click({
 $ui.Studio.Add_Click({ if (Test-Path $Runtime.flmcp) { Start-Process -FilePath $Runtime.flmcp -ArgumentList "app --native" } else { [System.Windows.MessageBox]::Show("FL-MCP CLI не найден.","Kitan AI Studio") | Out-Null } })
 $ui.Settings.Add_Click({ Start-Process notepad.exe -ArgumentList ('"'+$Config+'"') })
 $ui.Folder.Add_Click({ Start-Process explorer.exe -ArgumentList ('"'+$AppDir+'"') })
-$ui.Refresh.Add_Click({ Refresh-UI; $ui.Footer.Text="Обновлено: $(Get-Date -Format HH:mm:ss)" })
+
+function Update-Queue {
+    try {
+        $cfg = Get-Content $Config -Raw | ConvertFrom-Json
+        if (-not $cfg.github_token -or $cfg.github_token -like "PASTE_*") { throw "Token not configured" }
+        $repo = [string]$cfg.repository
+        $branch = [Uri]::EscapeDataString([string]$cfg.branch)
+        $root = ([string]$cfg.queue_root).Trim("/")
+        $headers = @{ Authorization = "Bearer $($cfg.github_token)"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28"; "User-Agent" = "Kitan-AI-Studio" }
+        $base = "https://api.github.com/repos/$repo/contents/$root"
+        $pending = Invoke-RestMethod -Method Get -Uri "$base/tasks/pending?ref=$branch" -Headers $headers -TimeoutSec 5
+        $pendingFiles = @($pending | Where-Object { $_.type -eq "file" -and $_.name -like "*.json" })
+        $ui.QueueStatus.Text = "Ожидают: $($pendingFiles.Count)"
+        try {
+            $results = Invoke-RestMethod -Method Get -Uri "$base/results?ref=$branch" -Headers $headers -TimeoutSec 5
+            $latest = @($results | Where-Object { $_.type -eq "file" -and $_.name -like "*.json" } | Sort-Object name -Descending | Select-Object -First 1)
+            if ($latest.Count -gt 0) { $ui.ResultStatus.Text = "Результат: $($latest[0].name)" }
+            else { $ui.ResultStatus.Text = "Результаты: пока пусто" }
+        } catch { $ui.ResultStatus.Text = "Результаты: недоступны" }
+    } catch {
+        if ($_.Exception.Message -like "*Token not configured*") { $ui.QueueStatus.Text = "Очередь: настрой токен"; $ui.ResultStatus.Text = "Результаты: —" }
+        else { $ui.QueueStatus.Text = "Очередь: ошибка GitHub"; $ui.ResultStatus.Text = "Проверь токен и доступ к приватному архиву" }
+    }
+}
+
+$ui.Refresh.Add_Click({ Refresh-UI; Update-Queue; $ui.Footer.Text="Обновлено: $(Get-Date -Format HH:mm:ss)" })
 $ui.Clear.Add_Click({ $ui.Log.Clear() })
 $timer=New-Object Windows.Threading.DispatcherTimer
 $timer.Interval=[TimeSpan]::FromSeconds(2)
-$timer.Add_Tick({ Refresh-UI })
+$script:NextQueuePoll = Get-Date
+$timer.Add_Tick({ Refresh-UI; if ((Get-Date) -ge $script:NextQueuePoll) { Update-Queue; $script:NextQueuePoll = (Get-Date).AddSeconds(20) } })
 $timer.Start()
 Refresh-UI
+Update-Queue
+$script:NextQueuePoll = (Get-Date).AddSeconds(20)
 $null=$Window.ShowDialog()
 $timer.Stop()
