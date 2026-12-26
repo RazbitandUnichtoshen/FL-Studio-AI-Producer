@@ -1518,7 +1518,7 @@ _SETTERS = {
         "color": lambda i, v: playlist.setTrackColor(i, _col(v)),
         "mute": lambda i, v: playlist.muteTrack(i, 1 if v else 0),
         "solo": lambda i, v: _flip(playlist.isTrackSolo(i), v, lambda: playlist.soloTrack(i)),
-        "select": lambda i, v: playlist.selectTrack(i) if v else None,
+        "select": lambda i, v: _flip(playlist.isTrackSelected(i), v, lambda: playlist.selectTrack(i)),
     },
 }
 
